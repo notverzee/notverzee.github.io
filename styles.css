@@ -730,8 +730,20 @@ nav a:hover .nav-icon, nav a.active .nav-icon { opacity: 1; }
 .scratch-card p  { color:var(--muted); font-size:.83rem; line-height:1.5; }
 
 /* ════════════════════════════════════════════════
-   CHANNELS PAGE
+   SOCIALS PAGE — CHANNEL GROUP
 ════════════════════════════════════════════════ */
+.directory-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.directory-group-title img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  opacity: .8;
+}
 .channels-list {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1089,6 +1101,9 @@ a.merch-carousel-wrap { display:block; cursor:pointer; }
     padding:8px;
     flex-direction:column;
     gap:2px;
+    max-height:calc(100vh - var(--header-h) - 24px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
     z-index:300;
   }
   .nav-list.nav-open { display:flex; }

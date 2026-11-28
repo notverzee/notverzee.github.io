@@ -26,6 +26,28 @@
 
   <canvas id="star-canvas"></canvas>
 
+  <header>
+    <div class="header-inner">
+      <a class="header-brand" href="/Home/">
+        <img src="/assets/twechon.png" alt="Twechon logo">
+        <span>Twechon</span>
+      </a>
+      <nav>
+        <button class="nav-toggle" aria-label="Toggle menu" id="nav-toggle-btn"><span></span><span></span><span></span></button>
+        <ul class="nav-list" id="nav-list">
+          <li class="nav-item"><a href="/Home/"><img class="nav-icon" src="/assets/home.png" alt=""><span>Home</span></a></li>
+          <li class="nav-item"><a href="/Shows/"><img class="nav-icon" src="/assets/shows.png" alt=""><span>Shows</span></a></li>
+          <li class="nav-item"><a href="/Books/"><img class="nav-icon" src="/assets/news.png" alt=""><span>Books</span></a></li>
+          <li class="nav-item"><a href="/Socials/"><img class="nav-icon" src="/assets/socials.png" alt=""><span>Socials</span></a></li>
+          <li class="nav-item"><a href="/Games/"><img class="nav-icon" src="/assets/games.png" alt=""><span>Games</span></a></li>
+          <li class="nav-item"><a href="/Music/"><img class="nav-icon" src="/assets/music.png" alt=""><span>Music</span></a></li>
+          <li class="nav-item"><a href="/Team/"><img class="nav-icon" src="/assets/team.png" alt=""><span>Team</span></a></li>
+          <li class="nav-item"><a href="/Merch/" class="active"><img class="nav-icon" src="/assets/merch.png" alt=""><span>Merch</span></a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
   <div class="page shop-page">
     <div class="shop-grid">
 
@@ -51,6 +73,23 @@
 
     </div>
   </div>
+
+  <script>
+  (function() {
+    var button = document.getElementById("nav-toggle-btn");
+    var list = document.getElementById("nav-list");
+    button.addEventListener("click", function() {
+      var open = list.classList.toggle("nav-open");
+      button.classList.toggle("open", open);
+    });
+    document.addEventListener("click", function(event) {
+      if (!event.target.closest("header")) {
+        list.classList.remove("nav-open");
+        button.classList.remove("open");
+      }
+    });
+  })();
+  </script>
 
   <script>
   (function() {
