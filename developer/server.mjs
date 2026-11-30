@@ -1,11 +1,13 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import express from "express";
 import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { App as GitHubApp } from "@octokit/app";
-import { CopilotClient } from "@microsoft/copilot-sdk";
+import { CopilotClient, RuntimeConnection } from "@microsoft/copilot-sdk";
 
 process.env.COPILOT_SDK_DEFAULT_CONNECTION ||= "stdio";
 process.env.COPILOT_TELEMETRY_DISABLED ||= "true";
@@ -482,15 +484,19 @@ app.post("/api/copilot", async (request, response, next) => {
       `\nMaintainer request:\n${prompt}`
     ].join("\n");
 
-    const client = new CopilotClient({
-      mode: "empty",
-      github: { token: process.env.COPILOT_GITHUB_TOKEN }
-    });
+    const copilotDataDirectory = await mkdtemp(path.join(tmpdir(), "twechon-copilot-"));
+    let client;
     let session;
     try {
+      client = new CopilotClient({
+        mode: "empty",
+        runtime: RuntimeConnection.forSpawnedStdio({ baseDirectory: copilotDataDirectory }),
+        github: { token: process.env.COPILOT_GITHUB_TOKEN }
+      });
       await client.start();
       session = await client.createSession({
         model: process.env.COPILOT_MODEL || "gpt-5",
+        tools: { availableTools: [] },
         permissions: { mode: "manual" },
         systemMessage: {
           mode: "append",
@@ -507,7 +513,11 @@ app.post("/api/copilot", async (request, response, next) => {
       try {
         if (session) await session.disconnect();
       } finally {
-        await client.stop();
+        try {
+          if (client) await client.stop();
+        } finally {
+          await rm(copilotDataDirectory, { recursive: true, force: true });
+        }
       }
     }
   } catch (error) {

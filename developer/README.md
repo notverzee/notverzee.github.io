@@ -8,6 +8,7 @@ This is a separate Node service for the private site editor. The public website 
 - OAuth requests only `read:user`. The OAuth token is used to verify identity, then discarded.
 - The portal's repository editor only exposes the page paths listed in `server.mjs`. It creates a branch and pull request; it never pushes to `main` or deploys changes directly.
 - The Copilot SDK runs on the server in `empty` mode with no repository tools. It can only see the selected page source sent with the request; it cannot access or modify repository files. A maintainer applies reviewed edits in the editor before opening a PR.
+- Each Copilot request uses a dedicated temporary runtime data directory that is removed when the request finishes.
 - Copilot telemetry is disabled by default, and the SDK uses its bundled stdio runtime.
 - Sessions are held in memory and expire after eight hours. A service restart logs everyone out. Keep the Render service at one instance unless shared session storage is added.
 
