@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: twechon-developer
+    runtime: node
+    rootDir: developer
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    numInstances: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORTAL_URL
+        value: https://dev.twechon.com
+      - key: GITHUB_REPOSITORY
+        value: notverzee/notverzee.github.io
+      - key: GITHUB_BASE_BRANCH
+        value: main
+      - key: GITHUB_ALLOWED_USER
+        sync: false
+      - key: GITHUB_OAUTH_CLIENT_ID
+        sync: false
+      - key: GITHUB_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_APP_ID
+        sync: false
+      - key: GITHUB_APP_INSTALLATION_ID
+        sync: false
+      - key: GITHUB_APP_PRIVATE_KEY
+        sync: false
+      - key: COPILOT_GITHUB_TOKEN
+        sync: false
+      - key: COPILOT_MODEL
+        value: gpt-5
+      - key: COPILOT_SDK_DEFAULT_CONNECTION
+        value: stdio
+      - key: COPILOT_TELEMETRY_DISABLED
+        value: "true"

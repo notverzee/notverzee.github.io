@@ -681,6 +681,11 @@ nav a:hover .nav-icon, nav a.active .nav-icon { opacity: 1; }
   background: linear-gradient(135deg, var(--purple), var(--pink));
   font-size: 2.2rem;
 }
+.game-icon-fallback img {
+  width:52px; height:52px;
+  object-fit:contain;
+  filter:none;
+}
 
 .game-info {
   flex: 1; padding: 28px 28px;
@@ -688,7 +693,10 @@ nav a:hover .nav-icon, nav a.active .nav-icon { opacity: 1; }
   gap: 10px; justify-content: center;
 }
 .game-title { font-family:'Bebas Neue',sans-serif; font-size:1.8rem; letter-spacing:.05em; line-height:1; }
+.game-title a { color:inherit; text-decoration:none; }
 .game-desc { color: var(--muted); font-size: .93rem; max-width: 520px; line-height: 1.6; }
+.game-desc a { color:var(--purple-mid); text-decoration:underline; }
+.game-desc a:hover { color:var(--text); }
 .game-tag {
   display: inline-flex; align-items: center; gap: 6px;
   font-size: .72rem; font-weight: 600;
@@ -1248,28 +1256,7 @@ a.merch-carousel-wrap { display:block; cursor:pointer; }
 
 .music-artist-desc { color: var(--muted); font-size: .92rem; max-width: 460px; }
 .music-artist-desc strong { color: var(--text); }
-
-.music-stat-row {
-  display: flex;
-  gap: 28px;
-  margin-top: 4px;
-  flex-wrap: wrap;
-}
-
-.music-stat { display: flex; flex-direction: column; gap: 2px; }
-
-.music-stat-num {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 1.8rem;
-  letter-spacing: .04em;
-  background: linear-gradient(90deg, var(--purple-mid), var(--pink));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  line-height: 1;
-}
-
-.music-stat-label { font-size: .75rem; color: var(--muted); font-weight: 500; }
+.music-data-note { color: var(--muted); font-size: .8rem; max-width: 460px; }
 
 /* Platform links */
 .music-artist-links {
@@ -1347,74 +1334,46 @@ a.merch-carousel-wrap { display:block; cursor:pointer; }
 }
 .music-platform-circle:hover .music-platform-circle-label { color: var(--text); }
 
-/* Top track */
-.music-track-hero {
-  padding: 32px 36px;
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  flex-wrap: wrap;
-}
-
-.music-track-info { display: flex; flex-direction: column; gap: 8px; }
-
-.music-track-label {
-  font-size: .72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  color: var(--purple-mid);
-}
-
-.music-track-name {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 2.2rem;
-  letter-spacing: .05em;
-  line-height: 1;
-}
-
-.music-track-streams {
-  font-size: 1rem;
-  color: var(--muted);
-}
-.music-track-streams span {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 1.4rem;
-  color: var(--text);
-  letter-spacing: .04em;
-}
-
-.music-track-meta { font-size: .82rem; color: var(--muted); }
-.music-track-meta em { color: var(--purple-mid); font-style: normal; }
-
 /* Release rows */
 .music-release {
   display: flex;
   align-items: stretch;
   margin-bottom: 20px;
-  min-height: 160px;
+  overflow: hidden;
 }
 
 .music-release-art {
-  width: 160px;
-  min-width: 160px;
-  max-width: 160px;
+  width: 180px;
+  min-width: 180px;
+  max-width: 180px;
+  height: 180px;
+  flex: 0 0 180px;
+  aspect-ratio: 1;
+  position: relative;
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  padding: 14px;
-  border-radius: 0;
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: .85rem;
-  letter-spacing: .05em;
-  color: rgba(255,255,255,.7);
-  line-height: 1.2;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #100e17;
 }
 
-/* Unique gradient per release */
-.music-art-dip { background: linear-gradient(135deg, #1a0533 0%, #4c1d95 50%, #7c3aed 100%); }
-.music-art-pu  { background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0ea5e9 100%); }
-.music-art-sos { background: linear-gradient(135deg, #1a0f0f 0%, #7f1d1d 50%, #d946ef 100%); }
+.music-release-art-backdrop {
+  position: absolute;
+  inset: -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
+  object-fit: cover;
+  filter: blur(12px) brightness(.42);
+}
+
+.music-release-art-cover {
+  position: relative;
+  z-index: 1;
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  box-shadow: 0 4px 18px rgba(0,0,0,.4);
+}
 
 .music-release-info {
   flex: 1;
@@ -1451,6 +1410,33 @@ a.merch-carousel-wrap { display:block; cursor:pointer; }
   margin-top: 4px;
 }
 
+.music-catalog-status {
+  color: var(--muted);
+  font-size: .9rem;
+  padding: 20px 0;
+}
+
+.music-track-details { margin-top: 8px; }
+.music-track-details summary {
+  color: var(--purple-mid);
+  cursor: pointer;
+  font-size: .82rem;
+  font-weight: 600;
+}
+
+.music-track-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.music-track-list li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.music-track-row { display: flex; justify-content: space-between; gap: 16px; font-size: .84rem; }
+.music-track-row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.music-track-links { align-items: center; margin-top: 8px; }
+.music-track-links .music-link-pill { padding: 4px 10px; font-size: .7rem; }
+
 .music-link-pill {
   display: inline-block;
   padding: 5px 14px;
@@ -1472,9 +1458,8 @@ a.merch-carousel-wrap { display:block; cursor:pointer; }
   .music-artist-name { font-size: 2rem; }
   .music-artist-links { width: 100%; }
   .music-platform-circles { justify-content: center; }
-  .music-track-hero { padding: 20px; }
   .music-release { flex-direction: column; }
-  .music-release-art { width: 100%; min-width: unset; max-width: unset; height: 80px; border-radius: 0; }
+  .music-release-art { width: 100%; min-width: unset; max-width: unset; height: auto; flex-basis: auto; }
   .music-release-info { border-left: none; border-top: 1px solid var(--border); padding: 18px 20px; }
 }
 
@@ -1650,6 +1635,20 @@ a.merch-carousel-wrap { display:block; cursor:pointer; }
 .footer-bottom p {
   color: var(--muted);
   font-size: .74rem;
+}
+.footer-bottom .developer-portal-trigger {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.footer-bottom .developer-portal-trigger:focus-visible {
+  outline: 2px solid var(--purple-mid);
+  outline-offset: 3px;
 }
 .footer-bottom a {
   color: var(--muted);

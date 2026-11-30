@@ -76,6 +76,7 @@
           <li class="nav-item nav-has-dropdown">
             <a href="/Games/"><img class="nav-icon" src="/assets/games.png" alt=""><span>Games</span><svg class="nav-chevron" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 1l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
             <div class="nav-dropdown"><div class="nav-dropdown-inner">
+              <a href="https://cantcatchme.fishing" target="_blank" rel="noopener noreferrer">🐟 Cant Catch Me</a>
               <a href="/Games/CookieClicker/">🍪 Cookie Clicker</a>
               <a href="/Games/Minesweeper/">💣 Minesweeper</a>
               <a href="/Games/Scratch/">🐱 Scratch Collection</a>
@@ -248,6 +249,7 @@
       <div class="footer-col">
         <h4>Games</h4>
         <ul>
+          <li><a href="https://cantcatchme.fishing" target="_blank" rel="noopener noreferrer">Cant Catch Me</a></li>
           <li><a href="/Games/CookieClicker/">Cookie Clicker</a></li>
           <li><a href="/Games/Minesweeper/">Minesweeper</a></li>
           <li><a href="https://github.com/notverzee/Univerzal-Adventure/releases/tag/v4.0.0" target="_blank" rel="noopener noreferrer">Univerzal Adventure <span class="footer-ext-icon">↗</span></a></li>
@@ -271,10 +273,32 @@
       </div>
     </div>
     <div class="footer-bottom">
-      <p>&copy; 2026 Twechon. All rights reserved.</p>
+      <p><button class="developer-portal-trigger" id="developer-portal-trigger" type="button">&copy; 2026 Twechon. All rights reserved.</button></p>
       <a href="https://youtube.com/@cosmicframeprod" target="_blank" rel="noopener noreferrer">youtube.com/@cosmicframeprod</a>
     </div>
   </footer>
+
+  <script>
+  (function() {
+    const trigger = document.getElementById("developer-portal-trigger");
+    if (!trigger) return;
+
+    let clicks = 0;
+    let resetTimer;
+    trigger.addEventListener("click", function() {
+      clicks += 1;
+      window.clearTimeout(resetTimer);
+      if (clicks === 5) {
+        const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+        window.location.assign(isLocal ? "http://localhost:3000/" : "https://dev.twechon.com/");
+        return;
+      }
+      resetTimer = window.setTimeout(function() {
+        clicks = 0;
+      }, 3000);
+    });
+  })();
+  </script>
 
   <script>
   (function() {

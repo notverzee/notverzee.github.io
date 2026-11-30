@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Developer Portal — Twechon</title>
+  <link rel="stylesheet" href="/assets/portal.css">
+  <script src="/assets/portal.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/app">TWECHON <span>/ DEV</span></a>
+    <div class="account">
+      <span id="account-name">Checking session…</span>
+      <button class="button ghost" id="logout-button" type="button">Sign out</button>
+    </div>
+  </header>
+  <main class="portal-shell">
+    <section class="page-heading">
+      <p class="eyebrow">PRIVATE WORKSPACE</p>
+      <h1>Site Developer Portal</h1>
+      <p class="muted">Edit a page, ask Copilot for help, then submit your changes as a pull request for review.</p>
+      <div class="service-status">
+        <span id="copilot-status" class="status-chip">Copilot status…</span>
+        <span id="github-status" class="status-chip">GitHub status…</span>
+      </div>
+    </section>
+
+    <div class="workspace-grid">
+      <section class="panel editor-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">CONTENT TOOLS</p>
+            <h2>Page editor</h2>
+          </div>
+        </div>
+        <div class="field-grid">
+          <label>Area
+            <select id="category-select"></select>
+          </label>
+          <label>Page
+            <select id="file-select" disabled></select>
+          </label>
+        </div>
+        <button class="button secondary" id="load-file-button" type="button">Load current page</button>
+        <p id="editor-status" class="inline-status" role="status">Select an area and load a page to begin.</p>
+        <label for="source-editor">HTML source</label>
+        <textarea id="source-editor" spellcheck="false" autocomplete="off" disabled placeholder="Load a page from GitHub to edit its source."></textarea>
+        <div class="field-grid">
+          <label>Pull request title
+            <input id="pr-title" maxlength="120" placeholder="Describe this site update">
+          </label>
+          <label>Summary
+            <input id="pr-description" maxlength="4000" placeholder="Optional notes for review">
+          </label>
+        </div>
+        <button class="button primary" id="submit-pr-button" type="button" disabled>Create review pull request</button>
+      </section>
+
+      <section class="panel copilot-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">COPILOT SDK</p>
+            <h2>Ask Copilot</h2>
+          </div>
+        </div>
+        <p class="muted small">Copilot can help draft edits for the selected page. It cannot change files or submit a pull request; you review and apply edits in the editor.</p>
+        <div id="chat-log" class="chat-log" aria-live="polite">
+          <p class="chat-empty">Ask for help updating shows, books, socials, games, or team pages.</p>
+        </div>
+        <label for="copilot-prompt">Message</label>
+        <textarea id="copilot-prompt" class="prompt-input" maxlength="8000" placeholder="What would you like to change?"></textarea>
+        <button class="button primary" id="ask-copilot-button" type="button">Ask Copilot</button>
+      </section>
+    </div>
+    <p id="page-status" class="page-status" role="status"></p>
+  </main>
+</body>
+</html>
