@@ -31,7 +31,7 @@ services:
       - key: COPILOT_GITHUB_TOKEN
         sync: false
       - key: COPILOT_MODEL
-        value: gpt-5
+        value: auto
       - key: COPILOT_SDK_DEFAULT_CONNECTION
         value: stdio
       - key: COPILOT_TELEMETRY_DISABLED

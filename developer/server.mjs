@@ -495,7 +495,7 @@ app.post("/api/copilot", async (request, response, next) => {
       });
       await client.start();
       session = await client.createSession({
-        model: process.env.COPILOT_MODEL || "gpt-5",
+        model: process.env.COPILOT_MODEL || "auto",
         tools: { availableTools: [] },
         permissions: { mode: "manual" },
         systemMessage: {
