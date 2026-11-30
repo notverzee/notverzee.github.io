@@ -522,10 +522,31 @@ app.post("/api/logout", (request, response) => {
   return response.json({ ok: true });
 });
 
-app.use((error, _request, response, _next) => {
+function errorMessageForLog(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  return message
+    .replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?-----END [^-]*PRIVATE KEY-----/g, "[redacted private key]")
+    .replace(/\bgh[pousr]_[A-Za-z0-9_]{10,}\b/g, "[redacted GitHub token]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/\b(token|secret|password|private[_ -]?key)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1$2[redacted]");
+}
+
+app.use((error, request, response, _next) => {
   if (response.headersSent) return;
   const status = Number.isInteger(error.status) ? error.status : 500;
   const message = status >= 500 ? "The request could not be completed. Check the service configuration and logs." : error.message;
+  if (status >= 500) {
+    const errorId = randomBytes(8).toString("hex");
+    console.error("Developer portal request failed", {
+      errorId,
+      method: request.method,
+      path: request.path,
+      name: error instanceof Error ? error.name : "UnknownError",
+      code: typeof error.code === "string" ? error.code : undefined,
+      message: errorMessageForLog(error)
+    });
+    return response.status(status).json({ error: message, errorId });
+  }
   return response.status(status).json({ error: message });
 });
 
