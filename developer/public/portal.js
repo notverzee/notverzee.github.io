@@ -1,14 +1,23 @@
+import { VisualContentEditor } from "./content-editor.js";
+
 const categorySelect = document.getElementById("category-select");
 const fileSelect = document.getElementById("file-select");
 const sourceEditor = document.getElementById("source-editor");
 const pageStatus = document.getElementById("page-status");
 const editorStatus = document.getElementById("editor-status");
 const submitButton = document.getElementById("submit-pr-button");
-const promptInput = document.getElementById("copilot-prompt");
-const chatLog = document.getElementById("chat-log");
-const history = [];
 let currentFile = null;
 let categories = [];
+const visualEditor = new VisualContentEditor({
+  root: document.getElementById("visual-editor"),
+  sourceEditor,
+  onChange: updateSubmitButton
+});
+
+function updateSubmitButton() {
+  const hasUploads = visualEditor.getUploads(sourceEditor.value).length > 0;
+  submitButton.disabled = !currentFile || (sourceEditor.value === currentFile.content && !hasUploads);
+}
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
@@ -34,6 +43,9 @@ async function loadFilesForCategory() {
   sourceEditor.value = "";
   sourceEditor.disabled = true;
   submitButton.disabled = true;
+  visualEditor.root.hidden = true;
+  document.querySelector(".source-details").open = false;
+  document.getElementById("refresh-visual-button").disabled = true;
   const category = categorySelect.value;
   const entry = categories.find(item => item.id === category);
   fileSelect.replaceChildren();
@@ -60,56 +72,13 @@ async function loadFile() {
     currentFile = await api(`/api/file?category=${encodeURIComponent(category)}&path=${encodeURIComponent(path)}`);
     sourceEditor.value = currentFile.content;
     sourceEditor.disabled = false;
-    submitButton.disabled = false;
+    visualEditor.load(currentFile.content, currentFile.path);
+    document.getElementById("refresh-visual-button").disabled = false;
+    updateSubmitButton();
     document.getElementById("pr-title").value = `Developer portal: update ${path}`;
     setMessage(editorStatus, `Loaded ${path} from ${currentFile.sha.slice(0, 8)}.`);
   } catch (error) {
     setMessage(editorStatus, error.message, true);
-  }
-}
-
-function appendMessage(role, text) {
-  const empty = chatLog.querySelector(".chat-empty");
-  if (empty) empty.remove();
-  const message = document.createElement("div");
-  message.className = "chat-message";
-  const heading = document.createElement("strong");
-  heading.textContent = role === "user" ? "You" : "Copilot";
-  const content = document.createElement("span");
-  content.textContent = text;
-  message.append(heading, content);
-  chatLog.append(message);
-  chatLog.scrollTop = chatLog.scrollHeight;
-}
-
-async function askCopilot() {
-  const prompt = promptInput.value.trim();
-  if (!prompt) return;
-  const message = { role: "user", content: prompt };
-  history.push(message);
-  appendMessage("user", prompt);
-  promptInput.value = "";
-  const button = document.getElementById("ask-copilot-button");
-  button.disabled = true;
-  button.textContent = "Copilot is thinking…";
-  try {
-    const answer = await api("/api/copilot", {
-      method: "POST",
-      body: JSON.stringify({
-        category: categorySelect.value,
-        path: currentFile?.path || fileSelect.value,
-        context: sourceEditor.value,
-        history: history.slice(0, -1).slice(-8),
-        prompt
-      })
-    });
-    history.push({ role: "assistant", content: answer.answer });
-    appendMessage("assistant", answer.answer);
-  } catch (error) {
-    appendMessage("assistant", error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Ask Copilot";
   }
 }
 
@@ -134,6 +103,7 @@ async function submitPullRequest() {
         path: currentFile.path,
         baseSha: currentFile.sha,
         content: sourceEditor.value,
+        uploads: visualEditor.getUploads(sourceEditor.value),
         title,
         description
       })
@@ -150,7 +120,7 @@ async function submitPullRequest() {
   } catch (error) {
     setMessage(pageStatus, error.message, true);
   } finally {
-    submitButton.disabled = false;
+    updateSubmitButton();
   }
 }
 
@@ -161,9 +131,6 @@ async function initialize() {
       api("/api/categories")
     ]);
     document.getElementById("account-name").textContent = `@${session.username}`;
-    const copilotStatus = document.getElementById("copilot-status");
-    copilotStatus.textContent = session.copilotAvailable ? "Copilot configured" : "Copilot setup required";
-    copilotStatus.classList.toggle("ready", session.copilotAvailable);
     const githubStatus = document.getElementById("github-status");
     githubStatus.textContent = session.repositoryEditingAvailable ? "GitHub editor configured" : "GitHub App setup required";
     githubStatus.classList.toggle("ready", session.repositoryEditingAvailable);
@@ -182,8 +149,17 @@ async function initialize() {
 
 categorySelect.addEventListener("change", loadFilesForCategory);
 document.getElementById("load-file-button").addEventListener("click", loadFile);
-document.getElementById("ask-copilot-button").addEventListener("click", askCopilot);
 document.getElementById("submit-pr-button").addEventListener("click", submitPullRequest);
+sourceEditor.addEventListener("input", () => {
+  visualEditor.sourceEdited();
+  updateSubmitButton();
+});
+document.getElementById("refresh-visual-button").addEventListener("click", () => {
+  if (!currentFile) return;
+  visualEditor.load(sourceEditor.value, currentFile.path);
+  setMessage(editorStatus, "Visual editor refreshed from the source currently in the editor.");
+  updateSubmitButton();
+});
 document.getElementById("logout-button").addEventListener("click", async () => {
   try {
     await api("/api/logout", { method: "POST", body: "{}" });
@@ -191,8 +167,4 @@ document.getElementById("logout-button").addEventListener("click", async () => {
     window.location.assign("/");
   }
 });
-promptInput.addEventListener("keydown", event => {
-  if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) askCopilot();
-});
-
 initialize();

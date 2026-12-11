@@ -686,6 +686,7 @@ nav a:hover .nav-icon, nav a.active .nav-icon { opacity: 1; }
   object-fit:contain;
   filter:none;
 }
+.game-icon-fallback img.game-forager-icon { filter:brightness(0) invert(1); }
 
 .game-info {
   flex: 1; padding: 28px 28px;
