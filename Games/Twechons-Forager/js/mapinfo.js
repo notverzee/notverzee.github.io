@@ -51,6 +51,7 @@ function mapInfoAt(tx, ty) {
   if (o > 0) {
     const s = G.structs[o - 1], d = STRUCTS[s.k];
     let t = s.k === 'plot' ? (s.crop ? `Farm plot: ${CROPS[s.crop.c].name}${s.crop.g >= 1 ? ' (ready)' : ` (${Math.round(s.crop.g * 100)}% grown)`}` : 'Farm plot (empty)') : s.k === 'chest' ? (s.opened ? 'Opened chest' : 'Treasure chest') : d.name;
+    if (s.k === 'shop' && s.who) t = `${NPCS[s.who].name}'s ${shopName(s)}`;
     if (s.lvl) t += ` (level ${s.lvl + 1})`;
     if (s.who && NPCS[s.who]) t += `: ${NPCS[s.who].name} lives here`;
     if (s.q && s.q.length) t += ` · making ${itemName(RECIPES[s.q[0]].out)}${s.q.length > 1 ? ` (+${s.q.length - 1})` : ''}`;

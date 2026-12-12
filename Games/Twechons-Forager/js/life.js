@@ -21,7 +21,9 @@ function bugTick(dt) {
         const b = landOfTile(tx, ty).b, day = !isNight();
         const kinds = Object.keys(BUG_LANDS).filter(k => BUG_LANDS[k].includes(b) && (k === 'beetle' || (day && !raining())));
         if (kinds.length) {
-          const k = kinds[irand(0, kinds.length - 1)];
+          let k = kinds[irand(0, kinds.length - 1)];
+          if (k === 'wasp' && (Math.random() < .6 || bugs.filter(g => g.k === 'wasp').length >= 2)) k = kinds.find(j => j !== 'wasp') || null; // wasps are rarer, and never more than 2 about
+          if (k)
           bugs.push({ k, x, y, h: k === 'beetle' ? 0 : rand(10, 18), vx: 0, vy: 0, t: 0, ph: Math.random() * 6, col: ['pink', 'blue', 'gold'][irand(0, 2)], dir: 1, fade: 0, sting: 0 });
         }
       }
@@ -41,14 +43,18 @@ function bugTick(dt) {
       g.h = 12 + Math.sin(g.t * 5 + g.ph) * 3;
     } else if (g.k === 'wasp') {
       sp = 30; g.vx = Math.cos(g.t * 2.3 + g.ph) * sp; g.vy = Math.sin(g.t * 3.1 + g.ph) * sp * .8;
-      if (d < 46 && !G.dead) { g.vx -= dx / d * 34; g.vy -= dy / d * 30; } // curious about you
+      const veil = G.arts.includes('beeVeil'); // the Beekeeper's Veil artifact: they keep their distance and never sting
+      if (g.leave) { g.vx = dx / d * 50; g.vy = dy / d * 40; g.fade -= dt * 2.5; if (g.fade <= 0) { bugs.splice(i, 1); continue; } } // stung once, now heading off
+      else if (d < 34 && !G.dead && !veil) { g.vx -= dx / d * 22; g.vy -= dy / d * 18; } // curious about you
+      if (d < 30 && veil) { g.vx += dx / d * 20; g.vy += dy / d * 16; }
       g.sting -= dt;
-      if (d < 12 && g.sting <= 0 && G.iT <= 0 && !G.dead) { g.sting = 4; hurtPlayer(1, g.x, g.y); float('Ow!', G.p.x, G.p.y - 40, '#ffd23f'); g.vx = dx / d * 120; g.vy = dy / d * 120; }
+      if (!veil && !g.leave && d < 9 && g.sting <= 0 && G.iT <= 0 && !G.dead) { g.sting = 8; g.leave = 1; hurtPlayer(1, g.x, g.y); float('Ow!', G.p.x, G.p.y - 40, '#ffd23f'); g.vx = dx / d * 120; g.vy = dy / d * 120; }
       g.h = 12 + Math.sin(g.t * 9 + g.ph) * 2;
     } else {
       sp = 8; if (Math.random() < dt * .6) g.ph = Math.random() * 6; g.vx = Math.cos(g.ph) * sp; g.vy = Math.sin(g.ph) * sp * .6;
       if (d < 18) { g.vx += dx / d * 14; g.vy += dy / d * 10; }
     }
+    lurePullBug(g);
     const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
     if (g.k !== 'beetle' || owned(Math.floor(nx / T), Math.floor(ny / T))) { g.x = nx; g.y = ny; } else g.ph += Math.PI;
     if (Math.abs(g.vx) > 1) g.dir = Math.sign(g.vx);
@@ -110,7 +116,7 @@ function huntCritter(c) {
   critters.splice(critters.indexOf(c), 1);
   for (let i = 0; i < 12; i++) puff(c.x, c.y - 8, i % 2 ? '#ffffff' : '#e8455a', 45, .6, 2);
   ring(c.x, c.y - 6, '#ffffff', 12); Snd.animal(c.k);
-  for (let i = boostN(A.meat, c.x, c.y - 6); i > 0; i--) spawnDrop('meat', 1, c.x, c.y - 6, true);
+  for (let i = boostN(A.meat, c.x, c.y - 6); i > 0; i--) spawnDrop(A.meatId || 'meat', 1, c.x, c.y - 6, true);
   if (c.k === 'sheep' && !(c.ready > 0)) spawnDrop('wool', 1, c.x, c.y - 6, true);
   if (c.k === 'chicken' && Math.random() < .5) spawnDrop('egg', 1, c.x, c.y - 6, true);
   G.stats.hunted = (G.stats.hunted || 0) + 1; addXP(5, c.x, c.y);
@@ -136,7 +142,9 @@ function drillFill() {
 function lifeUse(id) {
   const u = ITEMS[id].use;
   if (u === 'jar') { catchBug(); return true; }
-  if (u === 'drill') { drillFill(); return true; }
+  if (u === 'bomb') { throwBomb(id); return true; }
+  if (u === 'fertilizer') { useFertilizer(id); return true; }
+  if (u === 'lure') { placeLure(id); return true; }
   if (u === 'shovel') { dig(); return true; }
   return false;
 }
@@ -169,14 +177,15 @@ function bedSpot() {
 }
 
 // ---------------- storage crates and vaults ----------------
-const stacksOf = store => Object.values(store).reduce((a, n) => a + Math.ceil(n / STACK), 0);
+// each kind of item takes one slot, with no limit on how many (like the bag); crates and vaults have half the slots they used to
+const stacksOf = store => Object.values(store).filter(n => n > 0).length;
 function storePut(s, id, n) {
   s.store = s.store || {};
   const cap = STRUCTS[s.k].slots, have = count(id); n = Math.min(n ?? have, have);
-  // how many fit: room left in the last stack, plus whole free stacks
-  const cur = s.store[id] || 0, free = cap - stacksOf(s.store), room = (cur % STACK ? STACK - cur % STACK : 0) + free * STACK;
-  const k = Math.min(n, room); if (k <= 0) { toast(`The ${STRUCTS[s.k].name} is full.`); Snd.err(); return 0; }
-  take(id, k); s.store[id] = cur + k; return k;
+  const cur = s.store[id] || 0;
+  if (!cur && stacksOf(s.store) >= cap) { toast(`The ${STRUCTS[s.k].name} is full.`); Snd.err(); return 0; }
+  if (n <= 0) return 0;
+  take(id, n); s.store[id] = cur + n; return n;
 }
 function storeTake(s, id) {
   const have = (s.store || {})[id] || 0; if (!have) return;
@@ -187,14 +196,14 @@ function storeTake(s, id) {
 }
 function storeAll(s) {
   let n = 0; const keep = new Set(G.bar.filter(v => v && !isToolId(v)));
-  for (const st of [...G.inv]) if (!keep.has(st.id)) n += storePut(s, st.id, st.n);
-  if (n) { Snd.pop(); toast(`Stored ${n} items. Hotbar items stay with you.`); }
+  for (const st of [...G.inv]) if (!keep.has(st.id) && !isToolItem(st.id)) n += storePut(s, st.id, st.n);
+  if (n) { Snd.pop(); toast(`Stored ${n} items. Hotbar items and tools stay with you.`); }
 }
 function storageHTML(s) {
   const cap = STRUCTS[s.k].slots, used = stacksOf(s.store || {});
   const stored = Object.entries(s.store || {}).sort((a, b) => b[1] - a[1]);
-  const slot = (id, n, attr) => `<button class="slot inset" ${attr}="${id}" data-tip="${id}">${img(id)}<b>${n}</b></button>`;
-  return `<div class="baghead"><span>${img(s.k === 'vault' ? 's_vault' : 's_crate')} <b>${STRUCTS[s.k].name}</b></span><span class="sub">${used}/${cap} stacks</span></div>
+  const slot = (id, n, attr) => `<button class="slot inset" ${attr}="${id}" data-tip="${id}">${img(id)}<b>${fmtN(n)}</b></button>`;
+  return `<div class="baghead"><span>${img(s.k === 'vault' ? 's_vault' : 's_crate')} <b>${STRUCTS[s.k].name}</b></span><span class="sub">${used}/${cap} slots</span></div>
     <div class="pbar inset"><i style="width:${(used / cap * 100).toFixed(0)}%"></i></div>
     <h3 class="mini-h">Stored <span class="sub">tap to take</span></h3>
     ${stored.length ? `<div class="slots">${stored.map(([id, n]) => slot(id, n, 'data-stget')).join('')}</div>` : '<p class="sub">Empty.</p>'}
@@ -211,10 +220,19 @@ function lifeInteract(s) {
   if (kd === 'storage') { openStation('storage', s); return true; }
   if (kd === 'home') { openStation('home', s); return true; }
   if (kd === 'beacon' || kd === 'power') { openStation('boost', s); return true; }
+  if (kd === 'shop') { enterShop(s); return true; }
+  if (kd === 'notice') { openStation('notice', s); return true; }
+  if (kd === 'enchant') { openStation('enchant', s); return true; }
+  if (kd === 'arcade') { openStation('arcade', s); return true; }
+  if (kd === 'wandup') { openStation('wandup', s); return true; }
+  if (MORE_UI[kd]) { openStation(kd, s); return true; }
+  if (kd === 'totem') { toast('The Rain Totem keeps nearby plots watered.'); return true; }
+  if (kd === 'magtower') { collectTower(s); return true; }
+  if (meadowInteract(s, kd)) return true;
   return false;
 }
 function lifeTick(dt) {
-  bugTick(dt); sbxTick(dt); homeTick(dt); npcWaitTick();
+  bugTick(dt); sbxTick(dt); homeTick(dt); gearTick(dt); moreTick(dt); hiveTick(dt); npcWaitTick(); lureTick(dt); barkTick(dt); ensureNotice();
   if (emberHot() && Math.random() < dt * 8) parts.push({ x: G.p.x + rand(-6, 6), y: G.p.y - rand(4, 22), vx: rand(-5, 5), vy: -rand(14, 26), t: 0, life: .7, col: Math.random() < .5 ? '#ffb347' : '#ff5a2e', size: 1, g: -4 });
 }
 // a little "pop" for jars and storage, and a sleepy lullaby

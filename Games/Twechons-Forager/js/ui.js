@@ -36,7 +36,7 @@ function lockReason(id) {
   if (!src) return ok();
   return (availCache[id] = reasons[0] || 'Keep exploring');
 }
-const itemAvail = id => !lockReason(id);
+const itemAvail = id => SBX() || !lockReason(id); // sandbox: everything is known
 // where each reward comes from, for locked wardrobe items
 function rewardSource(type, id) {
   if (type === 'skin' && SKIN_FROM[id]) return SKIN_FROM[id];
@@ -84,7 +84,7 @@ function flashCls(el, c) { if (!el) return; el.classList.remove(c); void el.offs
 const hudCache = {}; let coinShown = 0;
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function setHTML(id, v) { if (hudCache['h' + id] !== v) { hudCache['h' + id] = v; $(id).innerHTML = v; } }
-function hud(dt) {
+function hud(dt = 0) { // called with no time step from windows: just redraw, no coin animation step
   const nH = maxHP() / 2, CAP = 80, shown = Math.min(nH, CAP), hearts = [];
   const hi = i => img(G.hp >= i * 2 + 2 ? 'heart' : G.hp === i * 2 + 1 ? 'heartHalf' : 'heartEmpty');
   for (let i = 0; i < shown; i++) hearts.push(nH > CAP && i === CAP - 1 ? `<span class="hmore">${hi(i)}<b>+${nH - CAP + 1}</b></span>` : hi(i));
@@ -97,10 +97,15 @@ function hud(dt) {
   setText('lvl', String(G.lvl));
   $('xpFill').style.width = (G.xp / xpToNext(G.lvl) * 100).toFixed(1) + '%';
   setText('xpTxt', `${G.xp}/${xpToNext(G.lvl)}`);
+  if (!Number.isFinite(coinShown)) coinShown = G.coins;
   coinShown += (G.coins - coinShown) * Math.min(1, dt * 12); if (Math.abs(G.coins - coinShown) < .5) coinShown = G.coins;
   setText('coins', String(Math.round(coinShown)));
   // little reactions: hearts shake when hurt and pop when healed, coins and the level badge bounce
-  if (hudCache._hp !== undefined && G.hp !== hudCache._hp) flashCls($('hearts'), G.hp < hudCache._hp ? 'hit' : 'heal'); hudCache._hp = G.hp;
+  if (hudCache._hp !== undefined && G.hp !== hudCache._hp) {
+    if (G.hp < hudCache._hp) { flashCls($('hearts'), 'hit'); if (typeof padRumble === 'function') padRumble(.7, .4, 160); }
+    else { const im = $('hearts').querySelectorAll('img'); for (let i = hudCache._hp >> 1; i < Math.ceil(G.hp / 2) && i < im.length; i++) im[i].classList.add('gain'); } // only the hearts that filled up pop
+  }
+  hudCache._hp = G.hp;
   if (hudCache._cn !== undefined && G.coins > hudCache._cn) flashCls($('coins').parentElement, 'up'); hudCache._cn = G.coins;
   if (hudCache._lv !== undefined && G.lvl > hudCache._lv) flashCls($('lvl'), 'up'); hudCache._lv = G.lvl;
   if (hudCache._en !== undefined && G.energy > hudCache._en + 3) flashCls($('enFill').parentElement, 'up'); hudCache._en = G.energy;
@@ -119,21 +124,21 @@ function hotbar() {
   setHTML('hotbar', G.bar.map((v, i) => {
     const sel = G.active === i, n = v && !isToolId(v) && ITEMS[v].use !== 'book' ? count(v) : '';
     const tip = v ? `${toolName(v)}${sel ? ' (in hand)' : ''}` : 'Empty slot: fill it from Bag > Hotbar';
-    return `<button class="hs${v ? '' : ' off'}${v && n === 0 ? ' dim' : ''}${sel ? ' sel' : ''}" data-hot="${i}" title="${esc(tip)}"><kbd>${HOTKEYS[i]}</kbd>${v ? img(toolIcon(v)) : ''}${n !== '' ? `<b>${n}</b>` : ''}</button>`;
+    return `<button class="hs${v ? '' : ' off'}${v && n === 0 ? ' dim' : ''}${sel ? ' sel' : ''}" data-hot="${i}" title="${esc(tip)}"><kbd>${HOTKEYS[i]}</kbd>${v ? img(toolIcon(v)) : ''}${n !== '' ? `<b>${fmtN(n)}</b>` : ''}</button>`;
   }).join(''));
 }
 function setBadge(id, n) { const el = $(id); el.hidden = !n; setText(id, String(n)); }
 
 // ---------------- hints ----------------
 const HINTS = [
-  [() => true, () => isTouch ? 'Hold your finger on a tree or rock to mine it with your pickaxe (slot 1). Tap the ground to walk.' : 'Hold click (or Space) on a tree or rock to mine it with your pickaxe (slot 1). Move with WASD.'],
+  [() => true, () => typeof padOn === 'function' && padOn() ? `Hold ${padName('south')} next to a tree or rock to mine it with your pickaxe. Walk with the left stick.` : isTouch ? 'Hold your finger on a tree or rock to mine it with your pickaxe (slot 1). Tap the ground to walk.' : 'Hold click (or Space) on a tree or rock to mine it with your pickaxe (slot 1). Move with WASD.'],
   [() => G.stats.mined >= 6, () => 'Open Build (B) and place a Furnace. It costs 8 Stone.'],
   [() => G.structs.length > 0, () => 'Open Lands (M) to buy new islands with coins.'],
   [() => G.lvl >= 2, () => 'You have a skill point. Open Skills (K).'],
   [() => G.stats.mined >= 15 || QUESTS.some(questReady), () => 'Finish Quests (Q) to unlock outfits for your Wardrobe (C).'],
   [() => isNight(), () => 'Night is falling. Torches, lanterns and campfires light up your island.'],
   [() => G.bought > 0, () => 'Each land has water at its edges. Build > Paths has Bridges (cheap) and Landfill (permanent).'],
-  [() => foes.length > 0, () => 'Enemies! Forge a sword at the Anvil, select it on your hotbar, then hold click on them (or Space).'],
+  [() => foes.length > 0, () => typeof padOn === 'function' && padOn() ? `Enemies! Forge a sword at the Anvil, pick it with ${padName('lb')} or ${padName('rb')}, then hold ${padName('south')} next to them.` : 'Enemies! Forge a sword at the Anvil, select it on your hotbar, then hold click on them (or Space).'],
   [() => G.lvl >= 4, () => 'Put food, potions or scrolls on your hotbar from the Bag. Select one and click to use it.'],
   [() => critters.length > 0, () => 'Animals! Tap one when it sparkles to collect eggs, milk, wool or truffles.'],
   [() => orbUnits() > 0, () => 'You found a Spirit Orb. Open your Bag and pick a level, a heart, stamina or damage.'],
@@ -149,6 +154,8 @@ function hints(dt) {
 // Bag and Quests are menus of their own; everything else lives in the main Menu
 const MENUS = { bag: ['Bag', 'bag'], quests: ['Quests', 'scroll'], build: ['Build', 'hammer'], skills: ['Skills', 'star'], wardrobe: ['Wardrobe', 'hanger'], lands: ['Lands', 'map'], treasures: ['Treasures', 'trophy'], settings: ['Settings', 'gear'], help: ['Help', 'paper'] };
 const DROP = ['build', 'skills', 'wardrobe', 'lands', 'treasures', 'settings', 'help'];
+// how many of an item you already have, shown beside its name in stations and shops
+const haveTag = id => ITEMS[id] ? `<span class="have">you have ${fmtN(count(id))}</span>` : id === 'coin' ? `<span class="have">you have ${fmtN(G.coins)}</span>` : '';
 const keyName = k => !k ? '' : k === ' ' ? 'Space' : k.startsWith('arrow') ? k.slice(5) : k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1);
 const keyAct = k => Object.keys(SET.keys).find(a => SET.keys[a] === k);
 function openMenu(tab) { closeDrop(); if (ui.mode !== 'menu') Snd.open(); else Snd.click(); ui.mode = 'menu'; ui.tab = tab; ui.arg = null; ui.sel = null; keys.clear(); ptr.down = false; $('win').hidden = false; $('win').classList.remove('pop'); void $('win').offsetWidth; $('win').classList.add('pop'); renderUI(); }
@@ -167,36 +174,103 @@ function closePop() { $('pop').hidden = true; $('popVeil').hidden = true; pop.op
 function openStation(kind, arg) { ui.mode = 'station'; ui.tab = kind; ui.arg = arg; ui.sel = null; $('win').hidden = false; $('win').classList.remove('pop'); void $('win').offsetWidth; $('win').classList.add('pop'); Snd.click(); renderUI(); }
 function closeUI() { hideTip(); closePop(); if (ui.mode) Snd.close(); ui.mode = null; ui.dirty = false; ui.arg = null; $('win').hidden = true; $('veil').hidden = true; $('win').classList.remove('menu'); }
 const stationFor = s => STRUCTS[s.k].kind;
-function uiDirty(soft) { if (!ui.mode) return; if (soft && !['bag', 'craft', 'market', 'plot', 'build', 'npc', 'board', 'shrine', 'rod', 'altar', 'fuser', 'witch', 'heartAltar', 'storage', 'home', 'boost'].includes(ui.tab)) return; ui.dirty = true; }
+function uiDirty(soft) { if (!ui.mode) return; if (soft && !['bag', 'craft', 'market', 'plot', 'build', 'npc', 'board', 'shrine', 'rod', 'altar', 'fuser', 'witch', 'heartAltar', 'storage', 'home', 'boost', 'notice'].includes(ui.tab)) return; ui.dirty = true; }
 
+// ---------------- the Bag (laid out like Forager's inventory: one grid of slots, locked slots shown, info panel on the side) ----------------
+const KIND_ORDER = ['Spirit Orb', 'Tool', 'Food', 'Potion', 'Book', 'Usable', 'Crafted', 'Resource'];
+function itemKind(id) {
+  const it = ITEMS[id];
+  if (it.orb || id === 'spiritOrb') return ['Spirit Orb', '#7fd0ff'];
+  if (isToolItem(id)) return ['Tool', '#ffd23f'];
+  if (it.food) return ['Food', '#7bdc69'];
+  if (it.use === 'potion') return ['Potion', '#ff7ad9'];
+  if (['scroll', 'book'].includes(it.use)) return ['Book', '#ffb347'];
+  if (it.use) return ['Usable', '#ffd23f'];
+  if (RECIPES[id] && RECIPES[id].out === id) return ['Crafted', '#8fe6fb'];
+  return ['Resource', '#c3c7d6'];
+}
+const bagMax = () => 16 + BAGS.reduce((a, b) => a + b, 0) + fx('slots');
+// everything you carry that isn't an item: [key, icon or null, name, stat line, what it does]
+function gearList() {
+  const n = (has, a) => has ? a : null;
+  const L = [
+    ['pick', 'pick_' + G.tool, TOOLS[G.tool].name, `${dmg()} damage`, 'Mines rocks and chops trees. Better pickaxes are forged at the Anvil.'],
+    ['sword', n(G.sword !== 'none', 'sword_' + G.sword), G.sword === 'none' ? 'No sword' : SWORDS[G.sword].name, G.sword === 'none' ? 'Forge one at the Anvil' : `${weaponDmg()} damage`, 'Fights enemies. Select it on your hotbar.'],
+    ['shield', n(G.shield !== 'none', 'shield_' + G.shield), G.shield === 'none' ? 'No shield' : SHIELDS[G.shield].name, G.shield === 'none' ? 'Forge one at the Anvil' : `-${Math.round(SHIELDS[G.shield].def * 100)}% damage, ${Math.round(SHIELDS[G.shield].block * 100)}% block`, 'Always on: softens every hit and sometimes blocks one.'],
+    ['bow', n(G.bow !== 'none', 'bow_' + G.bow), G.bow === 'none' ? 'No bow' : BOWS[G.bow].name, G.bow === 'none' ? "Make one at the Bowyer's Bench" : `${BOWS[G.bow].dmg + fx('bowDmg')} damage · ${ARROWS.reduce((a, id) => a + count(id), 0)} arrows`, 'Shoots arrows. Select it on your hotbar.'],
+    ['shovel', n(G.shovel !== 'none', 'shovel_' + G.shovel), G.shovel === 'none' ? 'No shovel' : SHOVELS[G.shovel].name, G.shovel === 'none' ? 'Forge one at the Anvil' : `finds something ${Math.round((1 - SHOVELS[G.shovel].miss * (1 - Math.min(.9, fx('digLuck')))) * 100)}% of the time`, 'Digs bare ground for buried finds.'],
+    ['drill', n(G.drill !== 'none', 'drill'), G.drill === 'none' ? 'No drill' : 'Drill', G.drill === 'none' ? 'Made at the Anvil' : 'moves things', 'Picks up buildings, trees and rocks to move them, and drills out landfill.'],
+    ['magnet', n(G.magnet !== 'none', 'magnet_' + G.magnet), G.magnet === 'none' ? 'No magnet' : MAGNETS[G.magnet].name, `${Math.round(magnetR() / 16 * 10) / 10} tile pickup reach`, 'Always on: pulls drops toward you from farther away.'],
+    ['wallet', n(G.wallet, 'wallet'), G.wallet ? DATA.RECIPES['wallet' + G.wallet].label.split(' (')[0] : 'No wallet', `+${Math.round(coinBonus() * 100)}% coins`, 'Always on: more coins from everything. Stitched at the Sewing Station.'],
+  ];
+  for (const w of G.wands) L.push(['wand:' + w, 'wand_' + w, WANDS[w].name + (wandLvl(w) ? ` ${ROMAN[wandLvl(w)] || 'V'}` : ''), `${Math.round((WANDS[w].dmg * (1 + .2 * wandLvl(w)) + fx('dmg')) * (1 + fx('wand')) * 100) / 100} damage`, WANDS[w].desc]);
+  if (!G.wands.length) L.push(['wand', null, 'No wand', 'Clear a dungeon to find one', 'Wands fire magic bolts.']);
+  return L;
+}
+function bagSort() {
+  const rank = id => KIND_ORDER.indexOf(itemKind(id)[0]);
+  G.inv.sort((a, b) => rank(a.id) - rank(b.id) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name));
+  Snd.click(); renderUI(); save();
+}
+function bagHTML() {
+  const bagInv = G.inv.filter(s => !isToolItem(s.id)), toolInv = G.inv.filter(s => isToolItem(s.id)), max = Math.max(bagMax(), G.slots);
+  const bagName = G.bagLvl ? DATA.RECIPES['bag' + G.bagLvl].label.split(' (')[0] : 'Starter bag', nextBag = G.bagLvl < BAGS.length ? DATA.RECIPES['bag' + (G.bagLvl + 1)].label.split(' (')[0] : '';
+  const cells = [];
+  for (let i = 0; i < max; i++) {
+    const s = bagInv[i], st = `style="--i:${i}"`;
+    if (i >= G.slots) cells.push(`<div class="fslot locked" ${st} title="Locked: a bigger bag opens this slot">${img('lock')}</div>`);
+    else cells.push(s ? `<button class="fslot${ui.sel === s.id ? ' sel' : ''}" ${st} data-item="${s.id}" data-tip="i:${s.id}">${img(s.id)}<b>${fmtN(s.n)}</b></button>` : `<div class="fslot empty" ${st}></div>`);
+  }
+  const gear = gearList();
+  const eq = gear.map(([k, ic, name], i) => `<button class="fslot gear${ic ? '' : ' none'}${ui.sel === 'g:' + k ? ' sel' : ''}" style="--i:${i}" data-item="g:${k}" title="${esc(name)}">${img(ic || 'lock')}</button>`).join('')
+    + toolInv.map((s, i) => `<button class="fslot${ui.sel === s.id ? ' sel' : ''}" style="--i:${gear.length + i}" data-item="${s.id}" data-tip="i:${s.id}">${img(s.id)}${s.n > 1 ? `<b>${fmtN(s.n)}</b>` : ''}</button>`).join('');
+  const used = bagInv.length, pct = Math.round(used / G.slots * 100);
+  return `<div class="fbag"><div class="fb-main">
+    <div class="fb-head"><span class="fb-name">${img('bag')} ${bagName} <b class="baglvl">Lv ${G.bagLvl + 1}/${BAGS.length + 1}</b></span>
+      <span class="fb-cap" title="${used} of ${G.slots} slots used"><i style="width:${pct}%" class="${pct >= 100 ? 'full' : pct >= 80 ? 'near' : ''}"></i><em>${used}/${G.slots}</em></span>
+      <span class="grow"></span><span class="fb-coins">${img('coin')} ${fmtN(G.coins)}</span><button class="pbtn sm" data-bagsort="1" title="Sort by type">Sort</button></div>
+    <div class="fb-grid">${cells.join('')}</div>
+    <p class="sub fb-note">${nextBag ? `Locked slots open with a bigger bag: next is the ${nextBag} at the Sewing Station.` : 'This is the biggest bag.'}</p>
+    <h3 class="mini-h">Equipment <span class="sub">tools don't take bag space</span></h3>
+    <div class="fb-grid eq">${eq}</div>
+  </div><div class="side">
+    ${bagInfoHTML()}
+    <h3 class="mini-h">Hotbar <span class="sub">tap a slot to choose what goes in it</span></h3>
+    <div class="tslots">${G.bar.map((t, i) => `<button class="slot tslot${G.active === i ? ' sel' : ''}" data-tslot="${i}" title="${t ? toolName(t) : 'Empty'}: tap to change">${t ? img(toolIcon(t)) : '<span class="sub">+</span>'}<b>${HOTKEYS[i]}</b></button>`).join('')}</div>
+    ${Object.keys(G.buffs).length ? `<div class="fb-buffs">${Object.entries(G.buffs).map(([k, t]) => `<span class="chip">${img(BUFF_ICON[k])}${ITEMS[BUFF_ICON[k]].name.replace(' Potion', '')} ${Math.ceil(t)}s</span>`).join('')}</div>` : ''}
+    <p class="sub">The selected hotbar slot is what's in your hand. Press 1 to 0 or scroll to switch. F eats your best food. Artifacts, chests and feats are in Menu &gt; Treasures.</p>
+  </div></div>`;
+}
+function bagInfoHTML() {
+  const sel = ui.sel;
+  if (sel && sel.startsWith('g:')) {
+    const g = gearList().find(x => x[0] === sel.slice(2)); if (!g) return bagInfoHTML.empty();
+    const [k, ic, name, stat, does] = g, ek = k.startsWith('wand') ? 'wand' : k, e = GEAR_HAS[ek] && GEAR_HAS[ek]() && enchOf(ek);
+    return `<div class="fb-info card" style="--kc:${ic ? '#ffd23f' : '#6a6080'}"><div class="fb-icon">${img(ic || 'lock')}</div><b class="fb-title">${esc(name)}</b><span class="fb-tag">${ic ? 'Equipment' : 'Not yet'}</span>
+      <p class="fb-stat">${esc(stat)}</p><p>${esc(does)}</p>${e ? `<p class="ok">${img('glimmerOre')} ${e[1]} ${ROMAN[e[2] - 1]}: ${esc(e[3])}</p>` : ''}</div>`;
+  }
+  const it = sel && ITEMS[sel]; if (!it) return bagInfoHTML.empty();
+  const [kind, col] = itemKind(sel), usable = it.food || it.use, have = count(sel);
+  return `<div class="fb-info card" style="--kc:${col}"><div class="fb-icon">${img(sel)}</div><b class="fb-title">${esc(it.name)}</b><span class="fb-tag">${kind}</span>
+    <p>${esc(it.desc)}</p>${it.food ? `<p class="ok">${foodLine(sel)}</p>` : ''}
+    <p class="fb-sell">You have <b>${fmtN(have)}</b> · sells for ${img('coin')}<b>${fmtN(sellPrice(sel))}</b> each</p>
+    ${usable ? `<div class="bt"><button class="pbtn y" data-${it.use ? 'use' : 'eat'}="${sel}">${it.use === 'potion' ? 'Drink' : ['scroll', 'book'].includes(it.use) ? 'Read' : it.use ? 'Use' : 'Eat'}</button><button class="pbtn" data-pin="${sel}">${G.bar.includes(sel) ? 'Off hotbar' : 'On hotbar'}</button></div>` : ''}
+    ${it.orb ? `<div class="orbs">${Object.entries(ORBS).map(([k, [n, ic, d]]) => `<button class="pbtn orbb" data-orb="${k}" data-oid="${sel}" ${k === 'lvl' && spEnough() ? 'disabled title="You have enough points for every skill"' : ''}>${img(ic)}<span>${n}</span><em>${d}</em></button>`).join('')}</div>` : ''}
+    ${!isToolItem(sel) && have ? `<div class="bt dropbt"><span class="sub">Drop</span><button class="pbtn sm" data-drop="1">1</button>${have > 10 ? '<button class="pbtn sm" data-drop="10">10</button>' : ''}<button class="pbtn sm" data-drop="all">All</button></div>` : ''}</div>`;
+}
+bagInfoHTML.empty = () => '<div class="fb-info card empty"><div class="fb-icon">' + img('bag') + '</div><p class="sub">Tap an item or a piece of equipment to see what it does.</p></div>';
 function renderUI() {
   ui.dirty = false; ui.lastRender = nowS(); availCache = null; if (tipFor && !tipFor.isConnected) hideTip();
   const tabKey = ui.mode + ui.tab + (ui.tab === 'build' ? ui.cat : '');
   const fresh = ui.lastTab !== tabKey;
   if (fresh) { ui.lastTab = tabKey; requestAnimationFrame(() => { $('wBody').scrollTop = 0; }); }
   const body = $('wBody'); let title = '', h = '';
-  $('tabs').innerHTML = ui.mode === 'menu' && MENUS[ui.tab] ? `<div class="solo">${img(MENUS[ui.tab][1])}${SET.keys[ui.tab] ? `<kbd>${keyName(SET.keys[ui.tab])}</kbd>` : ''}</div>` : '';
+  $('tabs').innerHTML = ui.mode === 'menu' && MENUS[ui.tab] ? `<div class="solo">${img(MENUS[ui.tab][1])}${typeof padOn === 'function' && padOn() && PAD_MENU_BTN[ui.tab] ? padIco(PAD_MENU_BTN[ui.tab]) : SET.keys[ui.tab] ? `<kbd>${keyName(SET.keys[ui.tab])}</kbd>` : ''}</div>` : '';
   $('win').classList.toggle('station', ui.mode === 'station'); $('win').classList.toggle('menu', ui.mode === 'menu'); $('veil').hidden = ui.mode !== 'menu';
   const t = ui.tab, a = ui.arg;
   if (t === 'bag') {
     title = 'Bag';
-    const cells = [];
-    for (let i = 0; i < G.slots; i++) { const s = G.inv[i]; cells.push(s ? `<button class="slot${ui.sel === s.id ? ' sel' : ''}" data-item="${s.id}" data-tip="i:${s.id}">${img(s.id)}<b>${s.n}</b></button>` : `<div class="slot empty"></div>`); }
-    const it = ui.sel && ITEMS[ui.sel], usable = it && (it.food || it.use), bagName = G.bagLvl ? DATA.RECIPES['bag' + G.bagLvl].label.split(' (')[0] : 'Starter bag';
-    h = `<div class="wrap2"><div><div class="baghead"><span>${img('bag')} ${bagName}</span><span class="sub">${G.inv.length}/${G.slots} slots</span></div><div class="slots">${cells.join('')}</div></div><div class="side">
-      <div class="detail card">${it ? `${img(ui.sel)}<div><b>${esc(it.name)}</b><p>${esc(it.desc)}</p>${it.food ? `<p class="ok">+${it.food} energy${it.heal ? ` &middot; +${it.heal / 2} heart${it.heal > 2 ? 's' : ''}` : ''}</p>` : ''}</div>${usable ? `<div class="bt"><button class="pbtn y" data-${it.use ? 'use' : 'eat'}="${ui.sel}">${it.use === 'potion' ? 'Drink' : it.use ? 'Read' : 'Eat'}</button><button class="pbtn" data-pin="${ui.sel}">${G.bar.includes(ui.sel) ? 'Off hotbar' : 'On hotbar'}</button></div>` : ''}` : '<p class="sub">Tap an item to see what it does. Food, potions and scrolls can go on your hotbar.</p>'}</div>
-      ${it && it.orb ? `<div class="orbs">${Object.entries(ORBS).map(([k, [n, ic, d]]) => `<button class="pbtn orbb" data-orb="${k}" data-oid="${ui.sel}" ${k === 'lvl' && allSkills() ? 'disabled title="Every skill is learned"' : ''}>${img(ic)}<span>${n}</span><em>${d}</em></button>`).join('')}</div>` : ''}
-      <h3 class="mini-h">Hotbar <span class="sub">tap a slot to choose what goes in it</span></h3>
-      <div class="tslots">${G.bar.map((t, i) => `<button class="slot tslot${G.active === i ? ' sel' : ''}" data-tslot="${i}" title="${t ? toolName(t) : 'Empty'}: tap to change">${t ? img(toolIcon(t)) : '<span class="sub">+</span>'}<b>${HOTKEYS[i]}</b></button>`).join('')}</div>
-      <p class="sub">The selected slot is what's in your hand: a pickaxe mines, a sword or wand fights, and food, potions and scrolls are used when you click. Press 1 to 0 or scroll to switch. F still eats your best food.</p>
-      <div class="gear">
-        <div class="row inset">${img('pick_' + G.tool)}<span>${TOOLS[G.tool].name}</span><em>${dmg()} dmg</em></div>
-        <div class="row inset">${G.sword === 'none' ? img('lock') : img('sword_' + G.sword)}<span>${SWORDS[G.sword].name}</span><em>${weaponDmg()} dmg</em></div>
-        <div class="row inset">${G.wand ? img('wand_' + G.wand) : img('lock')}<span>${G.wand ? WANDS[G.wand].name : 'No wand (clear a dungeon)'}</span><em>${G.wand ? Math.round((WANDS[G.wand].dmg + fx('dmg')) * (1 + fx('wand')) * 100) / 100 + ' dmg' : ''}</em></div>
-        <div class="row inset">${img('wallet')}<span>${G.wallet ? DATA.RECIPES['wallet' + G.wallet].label.split(' (')[0] : 'No wallet'}</span><em>+${Math.round(coinBonus() * 100)}% coins</em></div>
-        ${Object.keys(G.buffs).length ? `<div class="row inset">${img('potHeal')}<span>${Object.entries(G.buffs).map(([k, t]) => `${ITEMS[BUFF_ICON[k]].name.replace(' Potion', '')} ${Math.ceil(t)}s`).join(', ')}</span></div>` : ''}
-      </div>
-      <p class="sub">Bigger bags and wallets are stitched at the Sewing Station. Artifacts, chests and feats live in Menu &gt; Treasures.</p></div></div>`;
+    h = bagHTML();
   } else if (t === 'build') {
     title = 'Build';
     const list = Object.entries(STRUCTS).filter(([, d]) => d.cat === ui.cat && !d.hidden);
@@ -209,19 +283,33 @@ function renderUI() {
     }).join('')}</div>`;
   } else if (t === 'skills') {
     title = 'Skills';
-    const cells = [];
-    for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
-      const e = Object.entries(SKILLS).find(([, s]) => s.pos[0] === x && s.pos[1] === y);
-      if (!e) { cells.push('<div class="node void"></div>'); continue; }
-      const [k, s] = e, own = G.skills[k], avail = !own && skillAvail(k);
-      if (!own && !avail) { cells.push(`<div class="node hid${skillNear(k) ? ' fog' : ''}"></div>`); continue; } // hidden until you can learn it
-      const L = (dx, dy) => { const o = Object.entries(SKILLS).find(([, t]) => t.pos[0] === x + dx && t.pos[1] === y + dy); return o && G.skills[o[0]] && own; };
-      cells.push(`<button class="node${own ? ' own' : ' avail'}${ui.sel === k ? ' sel' : ''}${L(1, 0) ? ' lr' : ''}${L(0, 1) ? ' ld' : ''}" data-skill="${k}" title="${s.name}">${img(s.icon)}</button>`);
+    const left = Object.keys(SKILLS).filter(k => k !== 'origin' && !G.skills[k]).length;
+    // every skill in one 10x10 square, like Forager: the four categories fill the four corners and their first skills
+    // meet in the middle around the Spark. Each corner is mirrored so it grows outward (neighbours stay neighbours).
+    const N = 10, H = 5, big = [...Array(N)].map(() => Array(N).fill(null)), QUAD = { craft: [0, 0], nature: [0, 1], trade: [1, 0], combat: [1, 1] };
+    for (const [cid, C] of Object.entries(SKILL_TREE)) {
+      const [qy, qx] = QUAD[cid] || [0, 0];
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+        const k = C.grid[y] && C.grid[y][x]; if (!k || !SKILLS[k]) continue;
+        big[qy ? H + y : H - 1 - y][qx ? H + x : H - 1 - x] = { k, cid }; // the first skill lands on the middle
+      }
     }
-    const s = ui.sel && SKILLS[ui.sel], own = ui.sel && G.skills[ui.sel], av = ui.sel && !own && skillAvail(ui.sel);
-    h = `<div class="wrap2 sk"><div><p class="pts">${img('star')} <b>${G.sp}</b> skill point${G.sp === 1 ? '' : 's'}</p><div class="tree">${cells.join('')}</div></div>
-      <div class="side"><div class="detail card skinfo">${s ? `${img(s.icon)}<div><b>${s.name}</b><p>${s.desc}</p>${own ? '<p class="ok">Learned</p>' : av ? '' : '<p class="sub">Learn a skill next to this one first.</p>'}</div>${av ? `<button class="pbtn y" data-learn="${ui.sel}" ${G.sp ? '' : 'disabled'}>Learn</button>` : ''}` : '<p class="sub">Each level gives 1 point. Learn any skill touching one you already have.</p>'}</div>
-      <p class="sub">${Object.keys(G.skills).length - 1} of ${Object.keys(SKILLS).length - 1} skills learned. New skills appear next to the ones you have.</p><p class="sub">Next level in ${xpToNext(G.lvl) - G.xp} XP.</p></div></div>`;
+    const at = (r, c) => big[r] && big[r][c], own = k => G.skills[k];
+    const cells = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const cell = at(r, c); if (!cell) continue;
+      const { k, cid } = cell, s = SKILLS[k], mine = own(k), avail = !mine && skillAvail(k), root = k === SKILL_TREE[cid].grid[0][0];
+      const same = (rr, cc) => { const o = at(rr, cc); return mine && o && o.cid === cid && own(o.k); };
+      cells.push(`<button class="node${mine ? ' own' : avail ? ' avail' : ' far'}${same(r, c + 1) ? ' lr' : ''}${same(r + 1, c) ? ' ld' : ''}${root ? ' root' : ''}" style="grid-row:${r + 1};grid-column:${c + 1};--cat:${SKILL_TREE[cid].col}" data-skill="${k}" data-tip="k:${k}">${img(s.icon)}</button>`);
+    }
+    const qbg = Object.entries(QUAD).map(([cid, [qy, qx]]) => `<div class="quad q${qy}${qx}" style="grid-area:${qy ? H + 1 : 1}/${qx ? H + 1 : 1}/${qy ? N + 1 : H + 1}/${qx ? N + 1 : H + 1};--cat:${SKILL_TREE[cid].col}"></div>`).join('')
+      + `<div class="spark" data-tip="k:origin">${img(SKILLS.origin.icon)}</div>`;
+    const lab = cid => { const C = SKILL_TREE[cid], ks = C.grid.flat().filter(k => k && SKILLS[k]), got = ks.filter(k => G.skills[k]).length; return `<span class="qlab" style="--cat:${C.col}">${img(C.icon)}<b>${C.name}</b><em>${got}/${ks.length}</em></span>`; };
+    const learned = Object.keys(G.skills).filter(k => SKILLS[k]).length - 1;
+    h = `<div class="skwrap"><div class="skhead"><span class="pts">${img('star')} <b>${G.sp}</b> skill point${G.sp === 1 ? '' : 's'}</span>
+      <span class="sub">${learned} of ${Object.keys(SKILLS).length - 1} learned &middot; ${spEnough() ? (left ? 'enough points for every skill left: new levels give a Spirit Orb' : 'every skill learned!') : `next point in ${xpToNext(G.lvl) - G.xp} XP`}</span>
+      <span class="skorigin">${isTouch ? 'Tap a skill to read it, press and hold to learn it' : 'Hover a skill to read it, hold click to learn it'}. Each corner grows out from the middle.</span></div>
+      <div class="bigwrap"><div class="qlabs">${lab('craft')}${lab('nature')}</div><div class="bigtree">${qbg}${cells.join('')}</div><div class="qlabs">${lab('trade')}${lab('combat')}</div></div></div>`;
   } else if (t === 'quests') {
     title = 'Quests';
     const close = SET.qsort === 'close', qProg = q => q.goals.reduce((a, [, f, n]) => a + Math.min(1, f(G) / n), 0) / q.goals.length;
@@ -272,25 +360,32 @@ function renderUI() {
     const np = Music.cur ? `Now playing: <b>${esc(Music.cur.name)}</b>` : SET.music ? 'Quiet for a moment. The next track is on its way.' : 'Music is off.';
     const slider = (k, label) => `<div class="trow"><span>${label}</span><input type="range" min="0" max="100" step="5" value="${Math.round(SET[k] * 100)}" data-vol="${k}" aria-label="${label}"><b id="v_${k}">${Math.round(SET[k] * 100)}%</b></div>`;
     const tog = (k, on) => `<button class="pbtn ${on ? 'y' : ''} tg" data-set="${k}">${on ? 'On' : 'Off'}</button>`;
-    const TOGS = [['shake', 'Screen shake'], ['weather', 'Rain and snow'], ['flash', 'Lightning flashes'], ['particles', 'Particles and dust'], ['nums', 'Damage and XP numbers'], ['feed', 'Pickup list'], ['hints', 'Tips for new players'], ['clickMove', 'Click or tap the ground to walk']];
-    const ACTS = [['up', 'Move up'], ['down', 'Move down'], ['left', 'Move left'], ['right', 'Move right'], ['action', 'Mine, fight, use'], ['eat', 'Eat'], ['bag', 'Bag'], ['quests', 'Quests'], ['build', 'Build'], ['skills', 'Skills'], ['wardrobe', 'Wardrobe'], ['lands', 'Lands'], ['treasures', 'Treasures'], ['settings', 'Settings']];
-    h = `<div class="setgrid">
-      <section class="card span2"><h3>${img('speaker')} Sound and music</h3><div class="sm2">
-        <div class="setcol"><div class="trow"><span>All sound</span>${tog('muted', !SET.muted)}</div>${slider('sfxVol', 'Sound effects')}${slider('ambVol', 'Ambience (birds, waves, rain)')}</div>
-        <div class="setcol"><div class="trow"><span>Music</span>${tog('music', SET.music)}</div>${slider('musicVol', 'Music volume')}
-          <div class="trow wrapr"><span>How often music plays</span><div class="seg">${DATA.MUSIC_FREQ.map(([id, name]) => `<button class="pbtn ${SET.freq === id ? 'y' : ''}" data-freq="${id}">${name}</button>`).join('')}</div></div>
-          <div class="trow np"><span>${np}</span><button class="pbtn" data-skip="1" ${SET.music ? '' : 'disabled'}>Next track</button></div>
-          <button class="pbtn wide" data-tracks="1">${img('note', 'ic')} Soundtrack (${DATA.MUSIC.length - Object.values(SET.off).filter(Boolean).length} of ${DATA.MUSIC.length} on)</button></div>
-      </div></section>
-      <section class="card"><h3>${img('gear')} Comfort</h3>${TOGS.map(([k, l]) => `<div class="trow"><span>${l}</span>${tog(k, SET[k])}</div>`).join('')}
-        <div class="trow"><span>Camera zoom (- and = keys)</span><input type="range" min="-2" max="3" step="1" value="${SET.zoom || 0}" data-zoom="1" aria-label="Camera zoom"><b id="v_zoom">${ZOOM_NAMES[(SET.zoom || 0) + 2]}</b></div></section>
-      <section class="card"><h3>${img('hammer')} Controls</h3><p class="sub">Tap a key to change it. Arrow keys always move, 1 to 0 use the hotbar, the mouse wheel swaps tools, and Esc opens the menu.</p>
+    const TOGS = [['useStore', 'Build and craft with items in storage'], ['shake', 'Screen shake'], ['weather', 'Rain and snow'], ['flash', 'Lightning flashes'], ['particles', 'Particles and dust'], ['nums', 'Damage and XP numbers'], ['feed', 'Pickup list'], ['hints', 'Tips for new players'], ['cues', 'How-to pop-ups above things'], ['clickMove', 'Click or tap the ground to walk']];
+    const ACTS = [['up', 'Move up'], ['down', 'Move down'], ['left', 'Move left'], ['right', 'Move right'], ['sprint', 'Sprint (hold)'], ['action', 'Mine, fight, use'], ['eat', 'Eat'], ['bag', 'Bag'], ['quests', 'Quests'], ['build', 'Build'], ['skills', 'Skills'], ['wardrobe', 'Wardrobe'], ['lands', 'Lands'], ['treasures', 'Treasures'], ['settings', 'Settings']];
+    const sound = `<section class="card"><h3>${img('speaker')} Sound and music</h3>
+        <div class="trow"><span>All sound</span>${tog('muted', !SET.muted)}</div>${slider('sfxVol', 'Sound effects')}${slider('ambVol', 'Ambience (birds, waves, rain)')}
+        <div class="trow"><span>Music</span>${tog('music', SET.music)}</div>${slider('musicVol', 'Music volume')}
+        <div class="trow wrapr"><span>How often music plays</span><div class="seg">${DATA.MUSIC_FREQ.map(([id, name]) => `<button class="pbtn ${SET.freq === id ? 'y' : ''}" data-freq="${id}">${name}</button>`).join('')}</div></div>
+        <div class="trow np"><span>${np}</span><button class="pbtn" data-skip="1" ${SET.music ? '' : 'disabled'}>Next track</button></div>
+        <button class="pbtn wide" data-tracks="1">${img('note', 'ic')} Soundtrack (${DATA.MUSIC.length - Object.values(SET.off).filter(Boolean).length} of ${DATA.MUSIC.length} on)</button></section>`;
+    const game = running ? `<section class="card"><h3>${img('check')} Game</h3>
+        <p class="sub">The game is paused while a menu is open. Progress saves automatically in this browser. To play on another device, export the save and import it there from the title screen.</p>
+        <div class="svrow"><button class="pbtn y" data-savenow="1">Save now</button><button class="pbtn" data-exportnow="1">Export this save</button><button class="pbtn" data-title="1">Save and quit to title</button></div></section>` : '';
+    const comfort = `<section class="card"><h3>${img('gear')} Comfort</h3>
+        <div class="trow wrapr"><span>Touch controls<br><small class="sub">joystick and buttons on screen${SET.touchCtl === 'auto' ? (isTouch ? ' (on: touch screen found)' : ' (off: no touch screen)') : ''}</small></span><div class="seg">${[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(([v, l]) => `<button class="pbtn${SET.touchCtl === v ? ' y' : ''}" data-touchctl="${v}">${l}</button>`).join('')}</div></div>
+        ${TOGS.map(([k, l]) => `<div class="trow"><span>${l}</span>${tog(k, SET[k])}</div>`).join('')}
+        <div class="trow"><span>Camera zoom (- and = keys)</span><input type="range" min="-2" max="3" step="1" value="${SET.zoom || 0}" data-zoom="1" aria-label="Camera zoom"><b id="v_zoom">${ZOOM_NAMES[(SET.zoom || 0) + 2]}</b></div></section>`;
+    const controls = `<section class="card setkeys"><h3>${img('hammer')} Controls</h3><p class="sub">Tap a key to change it. Arrow keys always move, 1 to 0 use the hotbar, the mouse wheel swaps tools, and Esc opens the menu.</p>
         <div class="keys2">${ACTS.map(([a, l]) => `<div class="trow"><span>${l}</span><button class="pbtn key${rebinding === a ? ' y' : ''}" data-rebind="${a}">${rebinding === a ? 'Press a key...' : keyName(SET.keys[a])}</button></div>`).join('')}</div>
-        <button class="link" data-keyreset="1">Reset to the default keys</button></section>
-      ${running ? `<section class="card"><h3>${img('check')} Game</h3>
-        <p class="sub">The game is paused while a menu is open. Progress saves automatically in this browser.</p>
-        <div class="trow"><button class="pbtn y" data-savenow="1">Save now</button><button class="pbtn" data-title="1">Save and quit to title</button></div>
-      </section>` : ''}</div>`;
+        <button class="link" data-keyreset="1">Reset to the default keys</button></section>`;
+    const pf = padFam(), padStat = !padAllowed() ? 'Controllers are blocked in this viewer. They work in the downloaded and Windows versions of the game.'
+      : PAD.connected ? `<b class="ok">${esc(PAD.sub || 'Controller')} connected.</b>` : 'No controller found. Plug one in or pair it, then press any button on it.';
+    const padSec = `<section class="card"><h3>${padIco('south', pf)} Controller</h3><p class="sub">${padStat}</p>
+        <div class="trow"><span>Use a controller</span>${tog('padOn', SET.padOn !== false)}</div>
+        <div class="trow wrapr"><span>Button icons</span><div class="seg">${[['auto', 'Auto'], ['xbox', 'Xbox'], ['ps', 'PlayStation'], ['switch', 'Switch']].map(([v, l]) => `<button class="pbtn${(SET.padLayout || 'auto') === v ? ' y' : ''}" data-padlayout="${v}">${l}</button>`).join('')}</div></div>
+        <div class="trow"><span>Vibration</span>${tog('padRumble', SET.padRumble !== false)}</div>
+        ${padChartHTML(pf)}</section>`;
+    h = `<div class="setlay"><div class="setcol">${game}${sound}</div><div class="setcol">${comfort}</div>${controls}${padSec}</div>`;
   } else if (t === 'craft' || t === 'fuser') {
     const d = STRUCTS[a.k]; title = d.name;
     h = t === 'fuser' ? `<div class="say card"><span>You have <b>${count('spiritOrb')}</b> spirit orb${count('spiritOrb') === 1 ? '' : 's'} and <b>${count('greaterOrb')}</b> greater orb${count('greaterOrb') === 1 ? '' : 's'} (${orbUnits()} in all). Pour them into yourself:</span></div>
@@ -301,7 +396,7 @@ function renderUI() {
     h += `<div class="list">${d.recipes.map(rid => {
       const r = RECIPES[rid], need = recipeIn(rid, a), blk = recipeBlock(rid), can = !blk && hasAll(need), name = r.label || itemName(r.out);
       if (r.unlock && !G.unlocks[r.unlock]) return `<div class="rcard card dim">${img(r.out, 'big lockimg')}<div class="ci"><b>???</b><p class="sub">Finish the "${unlockQuest(r.unlock)}" quest to learn this</p></div></div>`;
-      return `<div class="rcard card">${img(r.out, 'big')}<div class="ci"><b>${name}${r.n > 1 && !r.label ? ' x' + r.n : ''}</b><div class="costs">${costHTML(need)}</div><p class="sub">${Math.round(r.t / spd * 10) / 10}s${blk ? ' &middot; ' + blk : ''}</p></div>
+      return `<div class="rcard card">${img(r.out, 'big')}<div class="ci"><b>${name}${r.n > 1 && !r.label ? ' x' + r.n : ''}${haveTag(r.out)}</b><div class="costs">${costHTML(need)}</div>${ITEMS[r.out]?.food ? `<p class="fd">${foodLine(r.out)}</p>` : ''}<p class="sub">${Math.round(r.t / spd * 10) / 10}s${blk ? ' &middot; ' + blk : ''}</p></div>
         <div class="bt"><button class="pbtn y" data-craft="${rid}" ${can ? '' : 'disabled'}>Craft</button>${r.special ? '' : `<button class="pbtn" data-qty="${rid}" ${can ? '' : 'disabled'}>More...</button>`}<button class="pbtn sm${G.pins.includes('r:' + rid) ? ' y' : ''}" data-bpin="r:${rid}">${G.pins.includes('r:' + rid) ? 'Pinned' : 'Pin'}</button></div></div>`;
     }).join('')}</div>
       <div class="queue inset">${a.q.length ? a.q.map((q, i) => `<span class="qi2">${img(RECIPES[q].out)}${i === 0 ? `<i style="width:${Math.round(a.t / RECIPES[q].t * 100)}%"></i>` : ''}</span>`).join('') : '<span class="sub">Queue is empty</span>'}</div>
@@ -325,19 +420,23 @@ function renderUI() {
     h = `<div class="subtabs"><button class="tab sm${ui.mtab === 'sell' ? ' on' : ''}" data-mtab="sell">${img('coin')}<span>Sell</span></button><button class="tab sm${ui.mtab === 'buy' ? ' on' : ''}" data-mtab="buy">${img('seedWheat')}<span>Buy</span></button></div>`;
     if (ui.mtab === 'sell') {
       const ids = [...new Set(G.inv.map(s => s.id))];
-      h += ids.length ? `<p class="sub">Prices per item${bonus}.</p><div class="list">${ids.map(id => `<div class="rcard card">${img(id, 'big')}<div class="ci"><b>${ITEMS[id].name}</b><p class="sub">x${count(id)} &middot; ${img('coin', 'ic')}${sellPrice(id)} each</p></div><div class="bt"><button class="pbtn y" data-sell="${id}" data-n="1">Sell 1</button><button class="pbtn" data-sell="${id}" data-n="all">All ${sellPrice(id) * count(id)}</button></div></div>`).join('')}</div>` : '<p class="sub">Your bag is empty.</p>';
+      h += ids.length ? `<p class="sub">Prices per item${bonus}.</p><div class="list">${ids.map(id => `<div class="rcard card">${img(id, 'big')}<div class="ci"><b>${ITEMS[id].name}</b><p class="sub">x${bagCount(id)} &middot; ${img('coin', 'ic')}${sellPrice(id)} each</p>${ITEMS[id].food ? `<p class="fd">${foodLine(id)}</p>` : ''}</div><div class="bt"><button class="pbtn y" data-sell="${id}" data-n="1">Sell 1</button><button class="pbtn" data-sell="${id}" data-n="all">All ${sellPrice(id) * bagCount(id)}</button></div></div>`).join('')}</div>` : '<p class="sub">Your bag is empty.</p>';
     } else {
       h += `<div class="list">${SHOP.map(s => `<div class="rcard card">${img(s.id, 'big')}<div class="ci"><b>${ITEMS[s.id].name}</b><p class="sub">${img('coin', 'ic')}${s.price} each &middot; you have ${count(s.id)}</p></div><div class="bt"><button class="pbtn y" data-shop="${s.id}" data-n="1" ${G.coins >= s.price ? '' : 'disabled'}>Buy 1</button><button class="pbtn" data-shop="${s.id}" data-n="5" ${G.coins >= s.price * 5 ? '' : 'disabled'}>Buy 5</button></div></div>`).join('')}</div>`;
     }
   } else if (t === 'npc') {
     const N = NPCS[a], st = G.npcs[a], q = npcQuest(a); title = N.name;
     const [skin, hat, face] = N.look, D = ui.dlg && ui.dlg.id === a ? ui.dlg : null, intro = D && D.step === 'intro';
-    const line = intro ? (N.intro || `Hi! I'm ${N.name}.`) : q ? q.say : chatLine(a, D ? D.pick : 0);
+    const chat = D && D.step === 'chat', lines = chat ? talkLines(a) : null;
+    const line = intro ? (N.intro || `Hi! I'm ${N.name}.`) : D && D.step === 'thanks' ? D.line : chat ? lines[D.n % lines.length] : q ? q.say : chatLine(a, D ? D.pick : 0);
     h = `<div class="npcwrap"><div class="port inset big"><img src="${Chars.url(skin, hat, face)}" alt=""></div><div class="say card" data-type="1">${esc(line)}</div></div>`;
-    const done = st.stage >= N.quests.length, home = SPEC[a] && homeOf(a);
+    const done = st.stage >= N.quests.length, home = SPEC[a] && homeOf(a), live = SPEC[a] && canMoveIn(a);
+    h += `<p class="sub tlvl">Level ${tLvl(a)} of ${tMaxLvl(a)} &middot; ${st.stage} of ${N.quests.length} request${N.quests.length === 1 ? '' : 's'} done</p>`;
     if (intro) h += `<button class="pbtn y wide" data-dlgnext="1">Continue</button>`;
     else if (!q && !done) h += `<p class="sub">${N.name} will have another request for you soon. You'll get a message when they do.</p>`;
-    else if (done && SPEC[a]) h += `<p class="sub">${home ? `${N.name} lives in your ${STRUCTS[home.k].name} and does ${SPEC[a].name.toLowerCase()} for you.` : `Build a Tent (Build &gt; Home) and ${N.name} can move in. Their speciality is ${SPEC[a].name.toLowerCase()}: ${SPEC[a].desc}.`}</p>`;
+    if (live && !intro && home) h += `<button class="pbtn wide" data-hwhistle="${a}">Whistle ${N.name} home</button>`;
+    if (live && !intro) h += `<p class="sub">${home ? `${N.name} lives in your ${STRUCTS[home.k].name} and does ${SPEC[a].name.toLowerCase()} for you.` : `Build a Tent (Build &gt; Home) and ${N.name} can move in. Their speciality is ${SPEC[a].name.toLowerCase()}: ${SPEC[a].desc}.`}</p>`;
+    if (!intro) h += `<div class="talkbt"><button class="pbtn" data-chat="${a}">${chat ? 'Keep chatting' : 'Chat'}</button>${(chat || (D && D.step === 'thanks')) && q ? `<button class="pbtn" data-dlgnext="1">About that request...</button>` : ''}</div>`;
     if (q && !intro) h += `<h3 class="mini-h">They need</h3><div class="costs big">${costHTML(q.need)}</div>
       <h3 class="mini-h">You get</h3><div class="detail card"><img src="${rewardImg(q.reward)}" alt=""><div><b>${rewardName(q.reward)}</b><p>${rewardDesc(q.reward)}</p></div><button class="pbtn y" data-give="${a}" ${hasAll(q.need) ? '' : 'disabled'}>Give</button></div>
       <p class="sub">Request ${st.stage + 1} of ${N.quests.length}</p>`;
@@ -398,13 +497,25 @@ function renderUI() {
     h = `<div class="npcwrap"><div class="port inset big"><img src="${Chars.url(sk, ht, fc)}" alt=""></div><div class="say card">${q ? esc(q.say) : 'You have been a great help, dearie. My shop is always open.'}</div></div>`;
     if (q) h += `<h3 class="mini-h">She needs</h3><div class="costs big">${costHTML(q.need)}</div>
       <div class="detail card"><img src="${rewardImg(q.reward)}" alt=""><div><b>${rewardName(q.reward)}</b><p>${rewardDesc(q.reward)}</p></div><button class="pbtn y" data-witchgive="1" ${hasAll(q.need) ? '' : 'disabled'}>Give</button></div>`;
-    h += `<h3 class="mini-h">Shop</h3><div class="list">${WITCH.shop.map(([id, base], i) => { const price = id === 'spiritOrb' ? base + (G.witch.orbs || 0) * 300 : base; return `<div class="rcard card">${img(id, 'big')}<div class="ci"><b>${ITEMS[id].name}</b><p class="sub">${esc(ITEMS[id].desc)}</p></div><button class="pbtn y" data-witchbuy="${i}" ${G.coins >= price ? '' : 'disabled'}>${img('coin', 'ic')} ${price}</button></div>`; }).join('')}</div>`;
+    h += `<h3 class="mini-h">Shop</h3><div class="list">${WITCH.shop.map(([id, base], i) => { const price = id === 'spiritOrb' ? base + (G.witch.orbs || 0) * 300 : base; return `<div class="rcard card">${img(id, 'big')}<div class="ci"><b>${ITEMS[id].name}${haveTag(id)}</b><p class="sub">${esc(ITEMS[id].desc)}</p></div><button class="pbtn y" data-witchbuy="${i}" ${G.coins >= price ? '' : 'disabled'}>${img('coin', 'ic')} ${price}</button></div>`; }).join('')}</div>`;
   } else if (t === 'dungeon') {
     const D = DUNGEONS[G.lands[landIdx(a.tx / LS | 0, a.ty / LS | 0)].b] || DUNGEONS.grass; title = D.name;
     h = `<div class="say card">Stairs lead down into the dark. Inside: three waves of enemies and a guardian. You can't leave until it's over (or you faint).</div>
       <div class="detail card">${img('wand_' + D.wand)}<div><b>${G.wands.includes(D.wand) ? 'Reward: spirit orbs and coins' : 'Reward: ' + WANDS[D.wand].name}</b><p>${G.wands.includes(D.wand) ? 'You already have this wand.' : WANDS[D.wand].desc}</p></div></div>
       <p class="sub">${a.done ? `Cleared ${a.done} time${a.done > 1 ? 's' : ''}.` : 'Not cleared yet.'} Bring food that heals and a good sword.</p>
       <button class="pbtn y wide" data-enter="1">Go down</button>`;
+  } else if (t === 'notice') {
+    title = 'Notice Board'; h = noticeHTML();
+  } else if (t === 'enchant') {
+    title = 'Enchanting Table'; h = enchantHTML();
+  } else if (MORE_UI[t]) {
+    title = MORE_UI[t][0]; h = MORE_UI[t][1]();
+  } else if (t === 'wandup') {
+    title = 'Wand Altar'; h = wandUpHTML();
+  } else if (t === 'arcade') {
+    title = 'Game Corner'; h = arcadeHTML();
+  } else if (t === 'shop') {
+    title = 'Traveller Shop'; h = shopPickHTML(a);
   } else if (t === 'boost') {
     title = STRUCTS[a.k].name; h = boostHTML(a);
   } else if (t === 'home') {
@@ -428,11 +539,12 @@ function renderUI() {
   if (t === 'wardrobe') wardPreview(true);
   if (t === 'lands') { drawMinimap(); applyMapView(); }
 }
-const skillNear = k => { const [x, y] = SKILLS[k].pos; return Object.entries(SKILLS).some(([o, s]) => !G.skills[o] && skillAvail(o) && Math.abs(s.pos[0] - x) + Math.abs(s.pos[1] - y) === 1); };
+const skillNear = k => false; // (the tree shows every skill now)
 // ---------------- how to get something ----------------
 function howTo(type, id) {
   const need = o => Object.entries(o).map(([k, v]) => `${v} ${itemAvail(k) ? ITEMS[k].name : '???'}`).join(', ');
   if (type === 'skin' && SKIN_FROM[id]) return { text: `${SKIN_FROM[id]}.${id === 'witch' ? ' Her hut is in your second Gloom Marsh land.' : NPCS[id] && !G.npcs[id] ? ` The ${NPCS[id].name} has not visited yet: they come as your islands grow.` : ''}` };
+  if (type === 'artifact') { const rk = Object.keys(RECIPES).find(k => RECIPES[k].special === 'artifact' && RECIPES[k].art === id); if (rk) { const st = Object.values(STRUCTS).find(s => (s.recipes || []).includes(rk)); return { text: `Make it at the ${st ? st.name : 'workshop'} from ${need(RECIPES[rk].in)}.` }; } }
   const q = QUESTS.find(q => q.reward[0] === type && q.reward[1] === id);
   if (q) return { quest: q, text: `Finish the feat "${q.name}": ${q.goals.map(g => `${g[0].toLowerCase()} (${Math.min(g[2], g[1](G))}/${g[2]})`).join(', ')}.${q.req && !G.quests[q.req] ? ` It appears after "${QUESTS.find(x => x.id === q.req).name}".` : ''}` };
   for (const [nid, n] of Object.entries(NPCS)) { const i = n.quests.findIndex(x => x.reward[0] === type && x.reward[1] === id); if (i >= 0) return { text: `${G.npcs[nid] ? '' : `The ${n.name} has not visited yet: they come as your islands grow. `}Help the ${n.name}. It is their request ${i + 1} of ${n.quests.length}: bring ${need(n.quests[i].need)}.` }; }
@@ -496,7 +608,42 @@ addEventListener('keydown', e => {
   if (k !== 'escape' && !/^[0-9]$/.test(k)) { for (const a in SET.keys) if (SET.keys[a] === k) SET.keys[a] = SET.keys[rebinding]; SET.keys[rebinding] = k; saveSettings(); }
   rebinding = null; renderUI();
 }, true);
-function skillAvail(k) { const [x, y] = SKILLS[k].pos; return Object.entries(SKILLS).some(([o, s]) => G.skills[o] && Math.abs(s.pos[0] - x) + Math.abs(s.pos[1] - y) === 1); }
+// the four branches of the skill tree: a 5x5 grid each; the top-middle skill is where the branch starts
+// each category's first skill is its top-left cell; on screen the four corners turn to meet in the middle
+const SKILL_TREE = {
+  craft: { name: 'Crafting & Building', icon: 'hammer', col: '#ffd23f', grid: [
+    ['industry', 'engineering', 'architect', 'quickhands', 'shapes'],
+    ['sewing', 'kilnwork', 'quarryman', 'prospector', 'enchanter'],
+    ['toolsmith', 'toolcare', 'digger', 'tunneler', 'wandwright'],
+    ['mechanic', 'assembly', 'demolition', 'recycler', 'overclock'],
+    ['builder', 'bridgewright', 'masonry', 'arcane', 'runeLore']] },
+  nature: { name: 'Nature & Farming', icon: 'wheat', col: '#7bdc69', grid: [
+    ['lumberjack', 'bounty', 'tamer', 'seedsaver', 'harvester'],
+    ['rancher', 'agriculture', 'biomeBonus', 'astro', 'stormwalker'],
+    ['nightCrop', 'sweet', 'starseeker', 'florist', 'animalFriend'],
+    ['abundance', 'landRes', 'rainDance', 'composting', 'greenThumb'],
+    ['hearty', 'cook', 'fertile', 'beekeeper', 'fairyFriend']] },
+  trade: { name: 'Trade & Treasure', icon: 'coin', col: '#4fb0ea', grid: [
+    ['trade', 'merchant', 'bookworm', 'sense', 'treasureMap'],
+    ['banker', 'collector', 'swiftTravel', 'caravan', 'bargainer'],
+    ['host', 'landlord', 'regular', 'wholesale', 'tycoon'],
+    ['jackpot', 'orbMine', 'courier', 'goldTouch', 'investor'],
+    ['brewer', 'affinity', 'delver', 'antiquarian', 'luckyCharm']] },
+  combat: { name: 'Combat & Magic', icon: 'sword_iron', col: '#ff5b6e', grid: [
+    ['critical', 'thorns', 'nighthunter', 'quiver', 'scavenger'],
+    ['quickdraw', 'archer', 'dodge', 'warding', 'voidResist'],
+    ['sharpshooter', 'arcanePower', 'longReach', 'manaFlow', 'wandMulti'],
+    ['guardian', 'sentryRate', 'secondchance', 'challenger', 'berserker'],
+    ['bossBane', 'lifesteal', 'tracker', 'splitBolt', 'blastRadius']] },
+};
+const SKILL_AT = {}; for (const [c, C] of Object.entries(SKILL_TREE)) C.grid.forEach((row, y) => row.forEach((k, x) => { if (k) SKILL_AT[k] = { c, x, y }; }));
+const skillCat = k => SKILL_AT[k] && SKILL_AT[k].c;
+// a skill can be learned if it starts its branch, or touches a learned skill in the same branch
+function skillAvail(k) {
+  const p = SKILL_AT[k]; if (!p) return false;
+  if (p.y === 0 && p.x === 0) return !!G.skills.origin;
+  const g = SKILL_TREE[p.c].grid; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const o = g[p.y + dy] && g[p.y + dy][p.x + dx]; return o && G.skills[o]; });
+}
 function learn(k) {
   if (!G.sp || G.skills[k] || !skillAvail(k)) { Snd.err(); return; }
   G.sp--; G.skills[k] = 1; fxDirty(); recalcSlots();
@@ -505,8 +652,8 @@ function learn(k) {
   Snd.level(); notify(`Learned ${SKILLS[k].name}`, SKILLS[k].icon); save(); renderUI();
 }
 function sell(id, n) {
-  const k = n === 'all' ? count(id) : Math.min(1, count(id)); if (!k) return;
-  take(id, k); const c = gainCoins(sellPrice(id) * k); G.stats.sold += k; feedAdd('coin', c); Snd.sell(); save(); renderUI();
+  const k = n === 'all' ? bagCount(id) : Math.min(1, bagCount(id)); if (!k) return; // the Market only buys what's in your bag, never what you've stored
+  const keep = SET.useStore; SET.useStore = false; take(id, k); SET.useStore = keep; const c = gainCoins(sellPrice(id) * k); G.stats.sold += k; feedAdd('coin', c); Snd.sell(); save(); renderUI();
 }
 function shopBuy(id, n) {
   const s = SHOP.find(s => s.id === id); if (G.coins < s.price * n) { Snd.err(); return; }
@@ -530,7 +677,7 @@ function winClick(e) {
   if (d.tslot) {
     const i = +d.tslot, items = [...new Set(G.inv.map(s => s.id))].filter(id => ITEMS[id].food || ITEMS[id].use);
     const row = (v, desc) => `<button class="rcard card${G.bar[i] === v ? ' on' : ''}" data-tpick="${i}|${v}">${img(toolIcon(v), 'big')}<div class="ci"><b>${toolName(v)}</b><p class="sub">${desc}${G.bar.includes(v) && G.bar[i] !== v ? ` &middot; now in slot ${HOTKEYS[G.bar.indexOf(v)]}` : ''}</p></div></button>`;
-    openPop(`Hotbar slot ${HOTKEYS[i]}`, `<h3 class="mini-h">Tools</h3><div class="list">${ownedTools().map(t => row(t, t === 'pick' ? `Mines rocks and trees (${dmg()} damage)` : t === 'sword' ? `Fights up close (${weaponDmg()} damage)` : WANDS[t.slice(5)].desc)).join('')}</div>
+    openPop(`Hotbar slot ${HOTKEYS[i]}`, `<h3 class="mini-h">Tools</h3><div class="list">${ownedTools().map(t => row(t, t === 'pick' ? `Mines rocks and trees (${dmg()} damage)` : t === 'sword' ? `Fights up close (${weaponDmg()} damage)` : t === 'bow' ? `Shoots arrows from afar (${BOWS[G.bow].dmg + fx('bowDmg')} damage)` : t === 'shovel' ? 'Digs bare ground for buried finds' : t === 'drill' ? 'Moves buildings, trees and rocks, and drills out landfill' : WANDS[t.slice(5)].desc)).join('')}</div>
       <h3 class="mini-h">Food, potions and scrolls</h3><div class="list">${items.map(id => row(id, `You have ${count(id)}${ITEMS[id].food ? ` &middot; +${ITEMS[id].food} energy` : ''}`)).join('') || '<p class="sub">Nothing to eat or use in your bag right now.</p>'}</div>
       <button class="rcard card" data-tpick="${i}|">${img('lock', 'big')}<div class="ci"><b>Empty slot</b><p class="sub">Your hands are free</p></div></button>`, 'tools'); return;
   }
@@ -547,6 +694,8 @@ function winClick(e) {
   if (d.keyreset) { SET.keys = Object.assign({}, KEY_DEFAULTS); saveSettings(); Snd.click(); renderUI(); return; }
   if (d.tab) { ui.tab = d.tab; ui.sel = null; Snd.click(); renderUI(); return; }
   if (d.pick) { ui.sel = +d.pick; Snd.click(); renderUI(); return; }
+  if (d.exportnow) { openExport(slot); return; }
+  if (d.padlayout) { SET.padLayout = d.padlayout; saveSettings(); padHud.sig = ''; Snd.click(); renderUI(); return; }
   if (d.set) { if (d.set === 'muted') SET.muted = !SET.muted; else SET[d.set] = !SET[d.set]; saveSettings(); muteIcon(); Snd.click(); renderUI(); return; }
   if (d.freq) { SET.freq = d.freq; saveSettings(); if (Music.state === 'gap') Music.gap = Math.min(Music.gap, Music.gapLen()); Snd.click(); renderUI(); return; }
   if (d.skip) { Music.skip(); Snd.click(); return; }
@@ -559,13 +708,14 @@ function winClick(e) {
   if (d.build) { buildMode = d.build; closeUI(); updateBuildBar(); return; }
   if (d.craft) { enqueue(ui.arg, d.craft, +(d.x || 1)); return; }
   if (d.demolish) { demolish(ui.arg); return; }
-  if (d.skill) { ui.sel = d.skill; Snd.click(); renderUI(); return; }
+  if (d.skill) return; // skills are learned by holding (see skillHold)
   if (d.learn) { learn(d.learn); return; }
   if (d.claim) { claimQuest(d.claim); return; }
   if (d.give) { npcGive(d.give); return; }
   if (d.bounty) { deliverBounty(+d.bounty); return; }
   if (d.offer) { shrineOffer(); return; }
   if (d.buyland) { buyLand(+d.buyland); if (ui.tab === 'buy') closeUI(); else { ui.sel = null; renderUI(); } return; }
+  if (d.bagsort) { bagSort(); return; }
   if (d.pin) { pinHot(d.pin); return; }
   if (d.use) { if (useItem(d.use)) renderUI(); return; }
   if (d.orb) { useOrb(d.oid, d.orb); if (!count(d.oid)) ui.sel = null; renderUI(); return; }
@@ -574,13 +724,18 @@ function winClick(e) {
   if (d.witchgive) { witchGive(); return; }
   if (d.witchbuy) { witchBuy(+d.witchbuy); return; }
   if (d.enter) { enterDungeon(ui.arg); return; }
+  if (d.drop) { dropItem(ui.sel, d.drop === 'all' ? count(ui.sel) : +d.drop); return; }
+  if (d.touchctl) { SET.touchCtl = d.touchctl; saveSettings(); Snd.click(); renderUI(); return; }
   if (d.qsort) { SET.qsort = d.qsort; saveSettings(); Snd.click(); renderUI(); $('wBody').scrollTop = 0; return; }
   if (d.mapz) { mapZoomBy(+d.mapz); return; }
   if (d.stup) { upgradeStation(ui.arg); renderUI(); return; }
   if (d.movein) { moveIn(ui.arg, d.movein); renderUI(); return; }
   if (d.moveout) { moveOut(ui.arg); renderUI(); return; }
   if (d.hcollect) { collectHome(ui.arg); renderUI(); return; }
+  if (d.hwhistle) { whistleHome(d.hwhistle); return; }
+  if (d.hwhistleall) { whistleAll(); return; }
   if (d.hupgrade) { upgradeHome(ui.arg); renderUI(); return; }
+  if (d.chat) { const D = ui.dlg && ui.dlg.id === d.chat ? ui.dlg : (ui.dlg = { id: d.chat, step: 'chat', n: -1 }); if (D.step !== 'chat') { D.step = 'chat'; D.n = Math.random() * 20 | 0; } else D.n++; Snd.talk(); renderUI(); return; }
   if (d.dlgnext) { ui.dlg = null; Snd.click(); renderUI(); return; }
   if (d.help) { ui.helpSec = d.help; Snd.click(); renderUI(); $('wBody').scrollTop = 0; return; }
   if (d.stget) { storeTake(ui.arg, d.stget); save(); renderUI(); return; }
@@ -673,11 +828,17 @@ function drawMinimap() {
 // ---------------- tooltips: hover (or tap) an item or building to see what it is and how to get it ----------------
 function tipHTML(key) {
   const [kind, id] = key.split(':');
+  if (kind === 'g') return typeof gearTip === 'function' ? gearTip(id) : '';
+  if (kind === 'k') {
+    const sk = SKILLS[id]; if (!sk) return '';
+    const own = G.skills[id], av = !own && skillAvail(id), cat = skillCat(id);
+    return `<b>${img(sk.icon)}${esc(sk.name)}</b>${cat ? `<p style="color:${SKILL_TREE[cat].col}">${SKILL_TREE[cat].name}</p>` : ''}<p>${esc(sk.desc)}</p>${own ? '<p class="ok">Learned</p>' : av ? (G.sp ? `<p class="ok">${isTouch ? 'Press and hold' : 'Hold click'} to learn (1 point)</p>` : '<p class="bad">You need a skill point. Level up to get one.</p>') : '<p class="sub">Learn a skill next to this one first.</p>'}`;
+  }
   if (kind === 'i') {
     const it = ITEMS[id]; if (!it) return '';
     if (G && !itemAvail(id)) return `<b>${img('lock')}???</b><p>You can't get this yet.</p><p class="ok">${esc(lockReason(id))}</p>`;
     const how = howToGet(id);
-    return `<b>${img(id)}${esc(it.name)}</b><p>${esc(it.desc)}</p>${it.use ? `<p class="ok">${it.use === 'book' ? 'Never runs out' : 'Use it from your Bag or hotbar'}</p>` : ''}${it.food ? `<p class="ok">Restores ${it.food} energy${it.heal ? ` and ${it.heal / 2} heart${it.heal > 2 ? 's' : ''}` : ''}</p>` : ''}<p class="sub">You have ${count(id)} &middot; sells for ${sellPrice(id)}</p>${how.length ? `<h4>How to get</h4><ul>${how.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
+    return `<b>${img(id)}${esc(it.name)}</b><p>${esc(it.desc)}</p>${it.use ? `<p class="ok">${it.use === 'book' ? 'Never runs out' : 'Use it from your Bag or hotbar'}</p>` : ''}${it.food ? `<p class="ok">${foodLine(id)}</p>` : ''}<p class="sub">You have ${count(id)}${useStore() && storedOf(id) ? ` (${storedOf(id)} in storage)` : ''} &middot; sells for ${sellPrice(id)}</p>${how.length ? `<h4>How to get</h4><ul>${how.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
   }
   if (kind === 's') {
     const d = STRUCTS[id]; if (!d) return '';
@@ -687,6 +848,7 @@ function tipHTML(key) {
 }
 const tipEl = $('tip'); let tipFor = null, tipTimer = 0;
 function showTip(el, x, y) {
+  if (skHold) return; // no tooltip while you're holding a skill
   const html = tipHTML(el.dataset.tip); if (!html) return;
   if (tipFor !== el) { tipEl.innerHTML = html; tipFor = el; }
   tipEl.hidden = false;
@@ -703,3 +865,113 @@ $('win').addEventListener('click', e => {
   const el = e.target.closest('[data-tip]'); if (!el || !isTouch || e.target.closest('button[data-item]') && false) return;
   const r = el.getBoundingClientRect(); showTip(el, r.left, r.bottom); clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 3500);
 }, true);
+
+// ---------------- learning a skill: press and hold on it ----------------
+const SKILL_HOLD = 1.5; // seconds
+let skHold = null; // { el, k, t, raf, pad, tick }
+function skillHoldStart(el, pad) {
+  const k = el.dataset.skill;
+  if (!G.sp || G.skills[k] || !skillAvail(k)) { el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); Snd.err(); return; }
+  skillHoldStop();
+  const ring = document.createElement('i'); ring.className = 'skring'; el.appendChild(ring);
+  el.classList.add('holding'); hideTip();
+  skHold = { el, k, t: 0, last: performance.now(), pad, tick: 0, ring };
+  skHold.raf = requestAnimationFrame(skillHoldTick);
+}
+function skillHoldTick(now) {
+  const h = skHold; if (!h) return;
+  const dt = Math.min(.05, (now - h.last) / 1000); h.last = now;
+  // a controller's A button: keep going only while it's held
+  if (h.pad && !(navigator.getGamepads ? [...navigator.getGamepads()] : []).some(g => g && g.buttons[0] && g.buttons[0].pressed)) { skillHoldStop(); return; }
+  if (!h.el.isConnected) { skillHoldStop(); return; }
+  h.t += dt; const p = Math.min(1, h.t / SKILL_HOLD);
+  h.el.style.setProperty('--hp', p.toFixed(3));
+  if ((h.tick -= dt) <= 0) { h.tick = .16 - p * .08; try { Snd.pick(Math.round(p * 11)); } catch (e) { } }
+  if (Math.random() < p * .6) skSpark(h.el, p);
+  if (p >= 1) { const { el, k } = h; skHold = null; skillBurst(el); learn(k); return; }
+  h.raf = requestAnimationFrame(skillHoldTick);
+}
+function skillHoldStop() {
+  const h = skHold; if (!h) return; skHold = null; cancelAnimationFrame(h.raf);
+  h.el.classList.remove('holding'); h.el.style.removeProperty('--hp'); h.ring.remove();
+}
+// little sparks that rise off the skill while you hold, then a burst when it's learned (drawn on the page so they outlive the redraw)
+function skSpark(el, p) {
+  const r = el.getBoundingClientRect(), s = document.createElement('i'); s.className = 'skspark';
+  s.style.cssText = `left:${r.left + Math.random() * r.width}px;top:${r.top + r.height * (.4 + Math.random() * .5)}px;--c:${getComputedStyle(el).getPropertyValue('--cat') || '#ffd23f'};--s:${(2 + p * 3).toFixed(1)}px`;
+  document.body.appendChild(s); setTimeout(() => s.remove(), 700);
+}
+function skillBurst(el) {
+  const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, col = getComputedStyle(el).getPropertyValue('--cat') || '#ffd23f';
+  const b = document.createElement('div'); b.className = 'skburst'; b.style.cssText = `left:${cx}px;top:${cy}px;--c:${col}`;
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, d = 40 + Math.random() * 40; b.insertAdjacentHTML('beforeend', `<i style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d)}px"></i>`); }
+  b.insertAdjacentHTML('beforeend', `<img src="${Art.urls[SKILLS[el.dataset.skill].icon] || Art.urls['s_' + SKILLS[el.dataset.skill].icon] || ''}" alt="">`);
+  document.body.appendChild(b); setTimeout(() => b.remove(), 900);
+}
+$('win').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.node[data-skill]'); if (!el || e.button > 0) return;
+  e.preventDefault(); skillHoldStart(el, e.pointerId === 7077 && !e.clientX && !e.clientY);
+});
+addEventListener('pointerup', () => { if (skHold && !skHold.pad) skillHoldStop(); });
+addEventListener('pointercancel', () => skillHoldStop());
+$('win').addEventListener('pointerout', e => { if (skHold && !skHold.pad && e.target.closest && e.target.closest('.node') === skHold.el && !skHold.el.contains(e.relatedTarget)) skillHoldStop(); });
+$('win').addEventListener('contextmenu', e => { if (e.target.closest('.node[data-skill]')) e.preventDefault(); });
+// keyboard: hold Enter or Space on a highlighted skill
+addEventListener('keydown', e => {
+  if (e.repeat || !(e.key === 'Enter' || e.key === ' ')) return;
+  const el = document.activeElement && document.activeElement.closest && document.activeElement.closest('.node[data-skill]');
+  if (el) { e.preventDefault(); skillHoldStart(el, false); skHold && (skHold.key = e.key); }
+});
+addEventListener('keyup', e => { if (skHold && skHold.key === e.key) skillHoldStop(); });
+
+// ---------------- skill icons: every skill gets its own badge (a picture plus a little sign for what it does) ----------------
+const SK_ICON = {
+  // crafting & building
+  industry: ['s_forge', 'key'], toolsmith: ['s_anvil', 'key'], engineering: ['s_rodIron', 'key'], sewing: ['s_sewing', 'key'], kilnwork: ['s_kiln', 'star'],
+  quickhands: ['s_bench', 'x2'], prospector: ['ironOre', 'plus'], quarryman: ['stone', 'plus'], shapes: ['shape_cube', 'key'], architect: ['hammer', 'down'],
+  toolcare: ['pick_gold', 'bolt'], builder: ['s_bridge', 'down'], bridgewright: ['plank', 'down'], enchanter: ['s_enchanter', 'key'], arcane: ['glimmerOre', 'down'],
+  runeLore: ['runeOre', 'x2'], digger: ['shovel_iron', 'plus'], tunneler: ['shovel_gold', 'bolt'], mechanic: ['s_rodStone', 'fast'], masonry: ['brick', 'down'],
+  overclock: ['s_furnace', 'fast'], assembly: ['gear', 'up'], recycler: ['s_recycler', 'key'], demolition: ['bomb', 'up'], wandwright: ['s_wandAltar', 'down'],
+  // nature & farming
+  lumberjack: ['wood', 'plus'], bounty: ['s_tree', 'clock'], abundance: ['tree_i', 'up'], agriculture: ['s_windmill', 'key'], seedsaver: ['seedWheat', 'free'],
+  harvester: ['pumpkin', 'plus'], fertile: ['seedPumpkin', 'plus'], rancher: ['milk', 'x2'], tamer: ['wool', 'up'], hearty: ['bread', 'bolt'],
+  cook: ['pumpkinSoup', 'heart'], starseeker: ['stardust', 'x2'], stormwalker: ['a_storm', 'clock'], landRes: ['map', 'up'], biomeBonus: ['vine', 'plus'],
+  nightCrop: ['seedPod', 'moon'], sweet: ['lollipop', 'heart'], astro: ['moonstone', 'fast'], florist: ['flower', 'plus'], beekeeper: ['s_beehive', 'fast'],
+  greenThumb: ['wheat', 'fast'], composting: ['s_compost', 'key'], rainDance: ['s_rainTotem', 'key'], animalFriend: ['egg', 'clock'], fairyFriend: ['s_fairyRing', 'up'],
+  // trade & treasure
+  trade: ['coin', 'up'], merchant: ['s_market', 'down'], jackpot: ['trophy', 'coin'], collector: ['chest_i', 'up'], sense: ['a_compass', 'x2'],
+  banker: ['s_notice', 'coin'], bookworm: ['bkForest', 'fast'], brewer: ['potHeal', 'clock'], affinity: ['bones', 'orb'], delver: ['dungeon_i', 'orb'],
+  swiftTravel: ['s_waystone', 'free'], treasureMap: ['map', 'eye'], orbMine: ['pick_basic', 'orb'], host: ['s_tent', 'fast'], landlord: ['s_house', 'up'],
+  regular: ['s_shop', 'down'], wholesale: ['s_crate', 'up'], caravan: ['quest', 'clock'], bargainer: ['wallet', 'down'], antiquarian: ['s_picnic', 'x2'],
+  investor: ['s_bank', 'key'], goldTouch: ['a_coin', 'plus'], courier: ['s_orderBoard', 'key'], tycoon: ['goldBar', 'coin'], luckyCharm: ['clover', 'plus'],
+  // combat & magic
+  secondchance: ['heartHalf', 'shield'], sharpshooter: ['wand_spark', 'fast'], scavenger: ['bones', 'plus'], critical: ['sword_iron', 'x2'], thorns: ['a_shield', 'up'],
+  guardian: ['s_sentry', 'key'], dodge: ['wings', 'shield'], lifesteal: ['heart', 'plus'], warding: ['s_ward', 'key'], nighthunter: ['sword_shade', 'moon'],
+  tracker: ['goo', 'eye'], voidResist: ['voidShard', 'shield'], wandMulti: ['wand_star', 'x2'], sentryRate: ['sentry_i', 'fast'], bossBane: ['sword_rift', 'up'],
+  quickdraw: ['sword_gold', 'fast'], archer: ['bow_wood', 'up'], quiver: ['arrow', 'free'], arcanePower: ['wand_ember', 'up'], longReach: ['wand_frost', 'eye'],
+  splitBolt: ['wand_thorn', 'x2'], blastRadius: ['a_blast', 'up'], manaFlow: ['wand_void', 'clock'], berserker: ['sword_void', 'heart'], challenger: ['s_trial', 'key'],
+};
+// 5x5 signs, drawn dark on a coin in the category's colour
+const SK_SIGN = {
+  plus: '..#..|..#..|#####|..#..|..#..', x2: '###..|..#..|###..|#....|###..', up: '..#..|.###.|#####|..#..|..#..', down: '..#..|..#..|#####|.###.|..#..',
+  fast: '#.#..|.#.#.|..#.#|.#.#.|#.#..', clock: '.###.|#.#.#|#.###|#...#|.###.', key: '..#..|.###.|#####|.###.|..#..', star: '#.#.#|.###.|#####|.###.|#.#.#',
+  bolt: '..##.|.##..|####.|..##.|.##..', heart: '.#.#.|#####|#####|.###.|..#..', coin: '.###.|##...|.###.|...##|.###.', eye: '.....|.###.|##.##|.###.|.....',
+  shield: '#####|#####|#####|.###.|..#..', orb: '.###.|#..##|#...#|#...#|.###.', moon: '.###.|##...|##...|##...|.###.', free: '.###.|#..##|#.#.#|##..#|.###.',
+};
+function skillIconsInit() {
+  const spr = Art.spr, find = k => spr[k] || spr['i_' + k] || spr[k.replace(/^s_/, '')];
+  const SZ = 22, BOX = 17;
+  for (const [k, [base, sign]] of Object.entries(SK_ICON)) {
+    if (!SKILLS[k]) continue;
+    const src = find(base); if (!src) continue;
+    const c = document.createElement('canvas'); c.width = c.height = SZ; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+    const sc = Math.min(1, BOX / src.width, BOX / src.height), w = Math.round(src.width * sc), h = Math.round(src.height * sc);
+    x.drawImage(src, Math.round((BOX - w) / 2), Math.round((BOX - h) / 2) + 1, w, h);
+    // the sign: a 9x9 coin with a dark outline, bottom right
+    const cat = skillCat(k), col = cat ? SKILL_TREE[cat].col : '#ffd23f', ox = SZ - 10, oy = SZ - 10;
+    const disc = (r, fill) => { x.fillStyle = fill; for (let yy = 0; yy < 10; yy++) for (let xx = 0; xx < 10; xx++) if (Math.hypot(xx - 4.5, yy - 4.5) <= r) x.fillRect(ox + xx, oy + yy, 1, 1); };
+    disc(5.1, '#120b18'); disc(4.1, col);
+    SK_SIGN[sign].split('|').forEach((row, yy) => [...row].forEach((ch, xx) => { if (ch === '#') { x.fillStyle = '#1a1226'; x.fillRect(ox + 2 + xx + .5 | 0, oy + 2 + yy + .5 | 0, 1, 1); } }));
+    const key = 'sk_' + k; spr[key] = c; Art.urls[key] = c.toDataURL(); SKILLS[k].icon = key;
+  }
+}

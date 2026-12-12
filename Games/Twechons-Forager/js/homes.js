@@ -22,20 +22,24 @@ const SPEC = {
   ravity: { name: 'Volcano mining', desc: 'brings back obsidian, embers, magma and coal', drops: [['obsidian', 1, 2, 2], ['ember', 1, 2, 2], ['magma', 1, 2, 2], ['coal', 2, 4, 2]] },
   sarah: { name: 'Weaving', desc: 'spins thread, cloth and yarn', drops: [['thread', 2, 3, 3], ['cloth', 1, 2, 2], ['yarn', 1, 2, 2]] },
 };
-const homeOf = id => G.structs.find(s => s.who === id);
-const residents = () => Object.keys(NPCS).filter(id => SPEC[id] && G.npcs[id] && G.npcs[id].stage >= NPCS[id].quests.length && !homeOf(id));
+const homeOf = id => G.structs.find(s => s.who === id && STRUCTS[s.k].kind === 'home');
+const residents = () => Object.keys(NPCS).filter(id => SPEC[id] && canMoveIn(id) && !homeOf(id)); // after two finished requests
+// higher-level residents (more requests finished) gather faster and find more; skills help too
+const homeRate = s => STRUCTS[s.k].rate / (1 + fx('homeFast') + Math.max(0, tLvl(s.who) - 3) * .12);
+const homeCap = s => Math.round(STRUCTS[s.k].cap * (1 + fx('homeCap')));
+const homeExtra = s => fx('homeYield') + Math.max(0, tLvl(s.who) - 3) * .08;
 const homeStore = s => Object.values(s.store || {}).reduce((a, b) => a + b, 0);
 function homeTick(dt) {
   for (const s of G.structs) {
     if (STRUCTS[s.k].kind !== 'home' || !s.who || !SPEC[s.who]) continue;
     const def = STRUCTS[s.k]; s.store = s.store || {};
-    if (homeStore(s) >= def.cap) continue;
+    if (homeStore(s) >= homeCap(s)) continue;
     s.wt = (s.wt || 0) + dt;
-    if (s.wt < def.rate) continue;
+    if (s.wt < homeRate(s)) continue;
     s.wt = 0;
     const D = SPEC[s.who].drops, tot = D.reduce((a, d) => a + d[3], 0); let r = Math.random() * tot, pick = D[0];
     for (const d of D) { r -= d[3]; if (r <= 0) { pick = d; break; } }
-    s.store[pick[0]] = (s.store[pick[0]] || 0) + irand(pick[1], pick[2]);
+    s.store[pick[0]] = (s.store[pick[0]] || 0) + irand(pick[1], pick[2]) + (Math.random() < homeExtra(s) ? 1 : 0);
     const c = structCenter(s); for (let i = 0; i < 6; i++) puff(c.x, c.y - 10, '#ffd23f', 25, .5, 1);
     if (ui.mode === 'station' && ui.arg === s) uiDirty();
   }
@@ -45,6 +49,20 @@ function moveIn(s, id) {
   s.who = id; s.wt = 0; s.store = s.store || {};
   const n = G.npcs[id], b = structBase(s); n.hx = b.x; n.hy = b.y + 10; n.tx = n.hx; n.ty = n.hy;
   Snd.quest(); notify(`${NPCS[id].name} moved into the ${STRUCTS[s.k].name}.`, 'quest'); save();
+}
+// whistle a resident (or everyone) back to their home: they hurry over in a puff
+function whistle() { for (let i = 0; i < 3; i++) Snd.tone(1250 + i * 260, .11, 'sine', .05, 0, i * .11); }
+function whistleHome(id, quiet) {
+  const n = G.npcs[id], s = homeOf(id); if (!n || !s) return false;
+  const b = structBase(s); for (let i = 0; i < 10; i++) puff(n.x, n.y - 10, '#ffffff', 40, .5, 2);
+  n.hx = b.x; n.hy = b.y + 10; n.x = n.tx = b.x + rand(-10, 10); n.y = n.ty = b.y + 12; n.here = 1; n.wait = 3; n.walking = false;
+  for (let i = 0; i < 12; i++) puff(n.x, n.y - 10, '#ffd23f', 45, .6, 2);
+  if (!quiet) { whistle(); toast(`${NPCS[id].name} headed home to the ${STRUCTS[s.k].name}.`); }
+  return true;
+}
+function whistleAll() {
+  let n = 0; for (const id in G.npcs) if (homeOf(id) && whistleHome(id, true)) n++;
+  whistle(); toast(n ? `Whistled ${n} resident${n === 1 ? '' : 's'} home.` : 'Nobody lives in your homes yet.');
 }
 function moveOut(s) { s.who = null; Snd.click(); save(); }
 function collectHome(s) {
@@ -68,18 +86,18 @@ function homeHTML(s) {
   const def = STRUCTS[s.k], tent = s.k === 'tent', R = residents();
   let h = '';
   if (!s.who) {
-    h += `<div class="say card">Who will live in this ${def.name.toLowerCase()}? Only travellers and townsfolk whose requests you've all finished can move in.</div>`;
-    h += R.length ? `<div class="list">${R.map(id => `<div class="rcard card"><div class="port inset"><img src="${Chars.url(...NPCS[id].look)}" alt=""></div><div class="ci"><b>${NPCS[id].name}</b><p class="sub">${SPEC[id].name}: ${SPEC[id].desc}</p></div><button class="pbtn y" data-movein="${id}">Move in</button></div>`).join('')}</div>`
-      : `<p class="sub">Nobody can move in yet. Finish all of a traveller's requests first.</p>`;
+    h += `<div class="say card">Who will live in this ${def.name.toLowerCase()}? Travellers and townsfolk can move in once you've finished two of their requests. The more requests you finish, the higher their level and the more they gather.</div>`;
+    h += R.length ? `<div class="list">${R.map(id => `<div class="rcard card"><div class="port inset"><img src="${Chars.url(...NPCS[id].look)}" alt=""></div><div class="ci"><b>${NPCS[id].name} <span class="have">level ${tLvl(id)}</span></b><p class="sub">${SPEC[id].name}: ${SPEC[id].desc}</p></div><button class="pbtn y" data-movein="${id}">Move in</button></div>`).join('')}</div>`
+      : `<p class="sub">Nobody can move in yet. Finish two of a traveller's requests first.</p>`;
   } else {
-    const sp = SPEC[s.who], used = homeStore(s), pct = Math.min(100, (s.wt || 0) / def.rate * 100);
-    h += `<div class="npcwrap"><div class="port inset big"><img src="${Chars.url(...NPCS[s.who].look)}" alt=""></div><div class="say card">${NPCS[s.who].name} lives here. ${sp.name}: ${sp.desc}. They find something about every ${Math.round(def.rate)} seconds.</div></div>
-      <div class="pbar inset"><i style="width:${used >= def.cap ? 100 : pct.toFixed(0)}%"></i></div><p class="sub">${used >= def.cap ? 'Full! Collect to make room.' : 'Gathering...'} ${used}/${def.cap} stored</p>
+    const sp = SPEC[s.who], used = homeStore(s), cap = homeCap(s), rate = homeRate(s), pct = Math.min(100, (s.wt || 0) / rate * 100);
+    h += `<div class="npcwrap"><div class="port inset big"><img src="${Chars.url(...NPCS[s.who].look)}" alt=""></div><div class="say card">${NPCS[s.who].name} (level ${tLvl(s.who)} of ${tMaxLvl(s.who)}) lives here. ${sp.name}: ${sp.desc}. They find something about every ${Math.round(rate)} seconds.${tLvl(s.who) < tMaxLvl(s.who) ? ' Finish more of their requests to raise their level.' : ''}</div></div>
+      <div class="pbar inset"><i style="width:${used >= cap ? 100 : pct.toFixed(0)}%"></i></div><p class="sub">${used >= cap ? 'Full! Collect to make room.' : 'Gathering...'} ${used}/${cap} stored</p>
       ${used ? `<div class="slots">${Object.entries(s.store).map(([id, n]) => `<div class="slot inset" data-tip="${id === 'coin' ? '' : id}">${img(id)}<b>${n}</b></div>`).join('')}</div>` : ''}
       <button class="pbtn y wide" data-hcollect="1" ${used ? '' : 'disabled'}>Collect all</button>`;
   }
   if (tent) h += `<h3 class="mini-h">Upgrade to a House</h3><p class="sub">Twice as fast and three times the storage.</p><div class="costs big">${costHTML(STRUCTS.house.up)}</div><button class="pbtn wide" data-hupgrade="1" ${hasAll(STRUCTS.house.up) ? '' : 'disabled'}>Upgrade</button>`;
-  if (s.who) h += `<button class="link" data-moveout="1">Ask ${NPCS[s.who].name} to move out</button>`;
+  if (s.who) h += `<div class="svrow"><button class="pbtn" data-hwhistle="${s.who}">Whistle ${NPCS[s.who].name} home</button><button class="pbtn" data-hwhistleall="1">Whistle everyone home</button></div><button class="link" data-moveout="1">Ask ${NPCS[s.who].name} to move out</button>`;
   h += `<button class="link" data-demolish="1">Pick up ${def.name} (stored items drop out)</button>`;
   return h;
 }
@@ -106,19 +124,33 @@ function dig() {
   if (k === null) { toast('Tap a bare patch of ground near you to dig.'); Snd.err(); return; }
   G.dug = G.dug || {};
   if (G.dug[k] === G.day) { toast('You already dug here today.'); Snd.err(); return; }
-  if (G.energy < 2) { toast('Too tired to dig. Eat something.'); Snd.err(); return; }
-  G.energy -= 2; G.dug[k] = G.day;
+  const SV = SHOVELS[G.shovel] || SHOVELS.iron, cost = fx('digFree') ? 0 : SV.energy;
+  if (G.energy < cost) { toast('Too tired to dig. Eat something.'); Snd.err(); return; }
+  G.energy -= cost;
   for (const kk in G.dug) if (G.dug[kk] !== G.day) delete G.dug[kk];
+  const tx = k % WT, ty = k / WT | 0;
+  faceToward((tx + .5) * T, (ty + .6) * T); swingT = 0; swingWep = 'shovel';
+  digAt(k, SV);
+  if (fx('digWide')) for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const kk = (ty + y) * WT + tx + x; if ((x || y) && owned(tx + x, ty + y) && !G.res[kk] && !occAt(tx + x, ty + y) && G.dug[kk] !== G.day) digAt(kk, SV); } // Excavator
+}
+// one hole: what turns up depends on the land, the shovel, and its enchantment
+function digAt(k, SV) {
+  G.dug[k] = G.day;
   const tx = k % WT, ty = k / WT | 0, x = (tx + .5) * T, y = (ty + .6) * T, b = landOfTile(tx, ty).b;
-  faceToward(x, y); swingT = 0; swingWep = false; holes.push({ x, y, t: time });
+  holes.push({ x, y, t: time });
   for (let i = 0; i < 10; i++) puff(x, y, ['#8a5a3c', '#a0673a', '#6b4129'][i % 3], 40, .5, 2);
   Snd.brk && Snd.brk('rock');
-  const T_ = DIG[b] || DIG.grass, tot = T_.reduce((a, d) => a + d[1], 0);
-  if (Math.random() < .35) { float('Nothing here', x, y - 16, '#b9a9d4'); return; }
-  let r = Math.random() * tot, pick = T_[0]; for (const d of T_) { r -= d[1]; if (r <= 0) { pick = d; break; } }
-  const n = boostN(irand(pick[2], pick[3]), x, y); for (let i = 0; i < n; i++) spawnDrop(pick[0], 1, x, y - 4);
   G.stats.dug = (G.stats.dug || 0) + 1; addXP(2, x, y);
-  if (pick[0] === 'fossil') { banner('Fossil!', 'An ancient find'); Snd.chest(); }
+  if (Math.random() < fx('digGem')) spawnDrop(['emerald', 'amethyst', 'crystal', 'goldOre'][irand(0, 3)], 1, x, y - 4);
+  if (Math.random() < fx('digOre')) { spawnDrop(Math.random() < .25 ? 'runeOre' : 'glimmerOre', 1, x, y - 4); float('Rare ore!', x, y - 24, '#fff3a0'); }
+  const T_ = DIG[b] || DIG.grass, tot = T_.reduce((a, d) => a + d[1], 0);
+  if (Math.random() < SV.miss * (1 - Math.min(.9, fx('digLuck')))) { float('Nothing here', x, y - 16, '#b9a9d4'); return; }
+  const finds = 1 + (Math.random() < SV.extra ? 1 : 0);
+  for (let f = 0; f < finds; f++) {
+    let r = Math.random() * tot, pick = T_[0]; for (const d of T_) { r -= d[1]; if (r <= 0) { pick = d; break; } }
+    const n = boostN(irand(pick[2], pick[3]), x, y); for (let i = 0; i < n; i++) spawnDrop(pick[0], 1, x, y - 4);
+    if (pick[0] === 'fossil') { banner('Fossil!', 'An ancient find'); Snd.chest(); }
+  }
 }
 function drawHoles() {
   for (let i = holes.length - 1; i >= 0; i--) {

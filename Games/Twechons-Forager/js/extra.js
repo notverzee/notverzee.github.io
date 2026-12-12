@@ -23,10 +23,10 @@ function orbApply(stat, units) {
   save(); uiDirty();
 }
 // use one orb item (a greater orb counts as six)
-function useOrb(id, stat) { if (!count(id)) { Snd.err(); return; } if (stat === 'lvl' && allSkills()) { toast('Every skill is learned: spirit orbs can no longer buy levels.'); Snd.err(); return; } take(id, 1); orbApply(stat, ITEMS[id].orb); }
+function useOrb(id, stat) { if (!count(id)) { Snd.err(); return; } if (stat === 'lvl' && spEnough()) { toast('You already have enough points for every skill: spirit orbs can no longer buy levels.'); Snd.err(); return; } take(id, 1); orbApply(stat, ITEMS[id].orb); }
 // pour in many at once (the Spirit Fuser): n orbs, or 'all' (greater orbs count as six)
 function pourOrbs(stat, n) {
-  if (stat === 'lvl' && allSkills()) { toast('Every skill is learned: spirit orbs can no longer buy levels.'); Snd.err(); return; }
+  if (stat === 'lvl' && spEnough()) { toast('You already have enough points for every skill: spirit orbs can no longer buy levels.'); Snd.err(); return; }
   let units = 0;
   if (n === 'all') { units = orbUnits(); take('spiritOrb', count('spiritOrb')); take('greaterOrb', count('greaterOrb')); }
   else { while (units < n && count('spiritOrb')) { take('spiritOrb', 1); units++; } }
@@ -126,7 +126,8 @@ function critterTick(dt) {
     const fed = G.structs.some(s => s.k === 'feeder' && landIdx(s.tx / LS | 0, s.ty / LS | 0) === c.land);
     c.ready -= dt * (fed ? 2 : 1); c.hop = Math.max(0, c.hop - dt);
     c.wander -= dt; if (c.scared > 0) c.scared -= dt;
-    if (c.wander <= 0) { c.wander = rand(1.5, 4); const a = rand(0, 6.28); c.wx = Math.random() < .4 ? 0 : Math.cos(a); c.wy = Math.random() < .4 ? 0 : Math.sin(a) * .6; if (c.wx) c.dir = Math.sign(c.wx); }
+    if (lurePullCritter(c)) { /* following a Feed Lure */ }
+    else if (c.wander <= 0) { c.wander = rand(1.5, 4); const a = rand(0, 6.28); c.wx = Math.random() < .4 ? 0 : Math.cos(a); c.wy = Math.random() < .4 ? 0 : Math.sin(a) * .6; if (c.wx) c.dir = Math.sign(c.wx); }
     const s = A.speed * dt * (c.scared > 0 ? 3.5 : 1), ox = c.x, oy = c.y;
     if (c.wx || c.wy) foeMove(c, c.wx * s, c.wy * s);
     c.walking = Math.hypot(c.x - ox, c.y - oy) > s * .3;
@@ -142,7 +143,7 @@ function collectCritter(c) {
   Snd.animal(c.k);
   if (c.ready > 0) { toast(`The ${ANIMALS[c.k].name.toLowerCase()} enjoyed that. Come back later.`); return; }
   const id = ANIMALS[c.k].product, n = boostN(Math.random() < fx('animalDbl') ? 2 : 1, c.x, c.y - 6); for (let i = 0; i < n; i++) spawnDrop(id, 1, c.x, c.y - 6, true);
-  G.stats.prod[id] = (G.stats.prod[id] || 0) + n; c.ready = ANIMALS[c.k].cd; addXP(4, c.x, c.y - 10);
+  G.stats.prod[id] = (G.stats.prod[id] || 0) + n; c.ready = ANIMALS[c.k].cd / (1 + fx('animalFast')); addXP(4, c.x, c.y - 10);
 }
 function drawCritter(c) {
   const k = c.k === 'sheep' && c.ready > 0 ? 'sheepBare' : c.k, sp = Art.spr[k + (c.walking ? Math.floor(time * 6 + c.born) % 2 : 0)];
@@ -156,16 +157,16 @@ function drawCritter(c) {
 function castWand(f) {
   const t = toolOf(); if (t && t.startsWith('wand:')) G.wand = t.slice(5);
   if (wandCD > 0 || !G.wand) return;
-  const W_ = WANDS[G.wand]; wandCD = W_.cd;
+  const W_ = wandStats(G.wand); wandCD = W_.cd * (1 - Math.min(.5, fx('wandCd')));
   G.energy = Math.max(0, G.energy - 1.2 * Math.max(.3, 1 - fx('thrift')));
   faceToward(f.x, f.y - 8); swingT = 0; swingWep = 'wand';
   const sx = G.p.x + G.dir * 6, sy = G.p.y - 16, a = Math.atan2(f.y - 8 - sy, f.x - sx);
-  const sp = W_.speed * (1 + fx('wandSpeed')), crit = Math.random() < fx('crit');
+  const sp = W_.speed * (1 + fx('wandSpeed')), crit = Math.random() < fx('crit'), over = Math.random() < fx('wandCrit'); // Overcharge: three times as hard
   const volley = () => {
-    const n = W_.spread || 1;
+    const n = (W_.spread || 1) + Math.round(fx('wandBolts')), fan = W_.spread ? .26 : .16; // extra bolts from skills, artifacts and potions fan out
     for (let j = 0; j < n; j++) {
-      const aa = a + (n > 1 ? (j - (n - 1) / 2) * .26 : 0);
-      shots.push({ x: sx, y: sy, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, t: 0, life: W_.homing ? 1.6 : 1, dmg: Math.round((W_.dmg + fx('dmg') + emberDmg()) * (1 + fx('wand')) * (crit ? 2 : 1) * 100) / 100, col: W_.col, slow: W_.slow, splash: W_.splash, pierce: W_.pierce, knock: W_.knock, homing: W_.homing, bounce: W_.bounce || 0, hit: [] });
+      const aa = a + (n > 1 ? (j - (n - 1) / 2) * fan : 0);
+      shots.push({ mine: f.res ? 1 : 0, x: sx, y: sy, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, t: 0, life: (W_.homing ? 1.6 : 1) * (1 + fx('wandRange')) * W_.range, dmg: Math.round((W_.dmg + fx('dmg') + emberDmg()) * (1 + fx('wand')) * (crit ? 2 : 1) * (over ? 3 : 1) * 100) / 100, col: W_.col, slow: W_.slow, splash: (W_.splash || 0) + fx('wandSplash') || undefined, pierce: W_.pierce, knock: W_.knock, homing: W_.homing, bounce: W_.bounce || 0, chain: W_.chain, freezeR: W_.freezeR, burstR: W_.burstR, split: W_.split, hit: [] });
     }
   };
   volley(); Snd.cast(G.wand);
@@ -228,7 +229,7 @@ function dgOpenChest(o) {
   Snd.chest(); shake(1.5, .1); for (let j = 0; j < 16; j++) puff(o.x, o.y - 6, ['#ffd23f', '#ffffff'][j % 2], 60, .7, 2);
   for (let n = 0; n < 6; n++) spawnDrop('coin', Math.ceil(landPrice(G.bought) * .03 * (1 + fx('dgLoot') * .5)), o.x, o.y - 6, true);
   for (let n = (G.dg.first ? 2 : 1) + fx('dgLoot'); n > 0; n--) spawnDrop('spiritOrb', 1, o.x, o.y - 6, true);
-  if (!G.wands.includes(D.wand)) { G.wands.push(D.wand); if (!G.wand) G.wand = D.wand; autoSlot('wand:' + D.wand); setTimeout(() => { Snd.quest(); banner(WANDS[D.wand].name, `${WANDS[D.wand].desc} Select it on your hotbar and hold click on far enemies.`); }, 600); }
+  if (!G.wands.includes(D.wand)) { G.wands.push(D.wand); if (!G.wand) G.wand = D.wand; autoSlot('wand:' + D.wand); setTimeout(() => reveal('wand', 'wand_' + D.wand, WANDS[D.wand].name, `${WANDS[D.wand].desc} Select it on your hotbar and aim at enemies.`, WANDS[D.wand].col), 600); }
   save();
 }
 function dgNear(r) { let best = null, bd = r; for (const o of dgObjs) { const d = Math.hypot(o.x - G.p.x, o.y - G.p.y); if (d < bd) { bd = d; best = o; } } return best; }
@@ -411,6 +412,15 @@ function sprKey(s) {
   if (s.k === 'bell') return s.ringT > time ? 'bellOn' : 'bell';
   return s.k;
 }
+// found structures (dungeons and puzzles) take on the look of the land they're in
+const _baseSprKey = sprKey;
+sprKey = function (s) {
+  if (s.k === 'shop') return s.who ? shopSprite(s.who) : 'shop';
+  const k = _baseSprKey(s);
+  if (!s.found && !['dungeon', 'rune', 'statue', 'bell', 'tablet', 'brazier', 'chest', 'puzzleSign'].includes(s.k)) return k;
+  const b = s.bk || (s.bk = landOfTile(s.tx, s.ty).b), v = k + '_' + b;
+  return Art.spr[v] ? v : k;
+};
 function structExtra(s, bx, by, sp) {
   farExtra(s, bx, by, sp);
   if (s.k === 'witchHut') { const w = Chars.get('witch', 'front', Math.floor(time * 2) % 2 ? 0 : 2, 'witchhat'); ctx.drawImage(w, bx + 22, by - w.height + 2); if (Math.random() < .05) parts.push({ x: bx - 9, y: by - sp.height + 2, vx: rand(-3, 3), vy: -14, t: 0, life: 1.6, col: '#9eff8f', size: 2, g: -3, smoke: 1 }); }

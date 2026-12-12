@@ -2,7 +2,7 @@
 // and crafting stations you can upgrade so their recipes cost less.
 
 // ---------------- tuning ----------------
-const LIGHT_R = 5, LIGHT_B = .3;  // tiles of reach, +30% drops per lighthouse (overlapping ones stack)
+const LIGHT_R = 5, LIGHT_B = .3;  // tiles of reach, x1.3 drops per lighthouse; overlapping ones multiply (2 = x1.69, 3 = x2.2)
 const POWER_R = 4, POWER_B = .5;  // tiles of reach, +50% crafting speed per power plant (overlapping ones stack)
 const UP_MAX = 3, UP_CUT = [0, .15, .3, .45]; // station level -> how much less each recipe costs
 const UP_EXTRA = [{}, { brick: 5 }, { ironBar: 6, glass: 4 }, { goldBar: 4, crystal: 3 }];
@@ -15,7 +15,7 @@ function refreshBoosts() {
   plantList = G.structs.filter(s => s.k === 'powerplant');
 }
 const inReach = (c, x, y, r) => Math.hypot(c.x - x, c.y - y) <= r * T;
-const lightBonus = (x, y) => lightList.reduce((b, c) => b + (inReach(c, x, y, LIGHT_R) ? LIGHT_B : 0), 0);
+const lightBonus = (x, y) => { const n = lightList.reduce((a, c) => a + (inReach(c, x, y, LIGHT_R) ? 1 : 0), 0); return n ? Math.pow(1 + LIGHT_B, n) - 1 : 0; }; // each lighthouse multiplies the last
 function powerOf(s) {
   if (!plantList.length) return 0;
   const c = structCenter(s);
@@ -39,6 +39,7 @@ function upCost(s) {
   const L = stLvl(s) + 1, o = {};
   for (const [id, n] of Object.entries(costOf(s.k))) o[id] = n * (L + 1);
   for (const [id, n] of Object.entries(UP_EXTRA[L] || {})) o[id] = (o[id] || 0) + n;
+  if (fx('upDisc')) for (const id in o) o[id] = Math.max(1, Math.ceil(o[id] * (1 - fx('upDisc')))); // Masonry
   return o;
 }
 function upgradeStation(s) {
@@ -62,7 +63,7 @@ function boostHTML(s) {
   let h;
   if (lh) {
     const res = Object.keys(G.res).filter(k => inReach(c, (k % WT + .5) * T, ((k / WT | 0) + .5) * T, R)).length, here = lightBonus(c.x, c.y);
-    h = `<div class="say card">Everything you mine, chop, hunt, fight or harvest within ${R} tiles of this lighthouse drops ${Math.round(LIGHT_B * 100)}% more. Crafting isn't affected. Lighthouses whose light overlaps add up: right here it's <b>+${Math.round(here * 100)}%</b>.</div><p class="sub">${res} resource${res === 1 ? '' : 's'} in its light right now. The lit area shows on the ground while this window is open.</p>`;
+    h = `<div class="say card">Everything you mine, chop, hunt, fight or harvest within ${R} tiles of this lighthouse drops ${Math.round(LIGHT_B * 100)}% more. Crafting isn't affected. Lighthouses whose light overlaps multiply each other (two make x1.69, three x2.2): right here it's <b>x${(1 + here).toFixed(2)}</b>.</div><p class="sub">${res} resource${res === 1 ? '' : 's'} in its light right now. The lit area shows on the ground while this window is open.</p>`;
   } else {
     const near = G.structs.filter(o => STRUCTS[o.k].kind === 'craft' && o !== s && inReach(c, structCenter(o).x, structCenter(o).y, R));
     h = `<div class="say card">Crafting stations within ${R} tiles work ${Math.round(POWER_B * 100)}% faster. Power plants whose reach overlaps add up.</div>
@@ -93,6 +94,8 @@ function boostDraw(s, bx, by, sp) {
     const a = (.25 + Math.sin(time * 3 + s.tx) * .15) * (isNight() ? 2 : 1);
     ctx.globalAlpha = Math.min(1, a); ctx.fillStyle = '#fff3b0'; ctx.fillRect(bx - 6, by - sp.height + 6, 12, 7); ctx.globalAlpha = 1;
   }
+  if (s.k === 'notice' && anyRequestReady()) { const y = by - sp.height - 8 + Math.round(Math.sin(time * 4) * 1.5); ctx.fillStyle = Art.OUT; ctx.fillRect(bx - 3, y - 1, 7, 12); ctx.fillStyle = '#ffd23f'; ctx.fillRect(bx - 2, y, 5, 10); ctx.fillStyle = Art.OUT; ctx.fillRect(bx - 1, y + 1, 3, 5); ctx.fillRect(bx - 1, y + 7, 3, 2); }
+  if (s.k === 'airFryer' && s.q && s.q.length && Math.random() < .12) parts.push({ x: bx + rand(-4, 4), y: by - sp.height + 2, vx: rand(-3, 3), vy: -12, t: 0, life: 1, col: '#e8e8f2', size: 2, g: -3, smoke: 1 }); // steam while it cooks
   if (s.k === 'powerplant' && Math.random() < .08) parts.push({ x: bx + 8 + rand(-1, 1), y: by - sp.height + 2, vx: rand(-4, 4), vy: -14, t: 0, life: 1.8, col: '#d8d8e6', size: 2, g: -3, smoke: 1 });
   if (s.q && s.q.length && plantList.length && Math.random() < .06 && powerOf(s)) parts.push({ x: bx + rand(-8, 8), y: by - rand(6, 20), vx: rand(-10, 10), vy: -20, t: 0, life: .4, col: '#7fe8ff', size: 1, g: 0 });
 }

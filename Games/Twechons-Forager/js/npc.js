@@ -1,20 +1,22 @@
 // Twechon Isles — townsfolk, the Quest Board, the Ancient Shrine and special rewards.
 
 const unlockQuest = id => (QUESTS.find(q => q.reward[0] === 'unlock' && q.reward[1] === id) || { name: '?' }).name;
-const rewardName = ([t, id]) => t === 'skin' ? Chars.SKINS[id].name : t === 'artifact' ? ARTIFACTS[id].name : t === 'unlock' ? UNLOCKS[id].name : t === 'orb' ? `${id} Spirit Orb${id > 1 ? 's' : ''}` : Chars.ACC[id].name;
-const rewardImg = ([t, id]) => t === 'artifact' ? Art.urls[ARTIFACTS[id].icon] : t === 'skin' ? Chars.url(id) : t === 'unlock' ? Art.urls[UNLOCKS[id].icon] : t === 'orb' ? Art.urls.spiritOrb : Chars.wearUrl(id);
-const rewardDesc = ([t, id]) => t === 'artifact' ? ARTIFACTS[id].desc : t === 'skin' ? 'A new playable character.' : t === 'unlock' ? UNLOCKS[id].desc : t === 'orb' ? 'Use them from your Bag for levels, hearts, stamina or damage.' : 'A cosmetic for your Wardrobe.';
+const rewardName = ([t, id, n]) => t === 'item' ? `${n > 1 ? n + ' x ' : ''}${ITEMS[id].name}` : t === 'gear' ? GEAR_TABLES[id][n].name : t === 'skin' ? Chars.SKINS[id].name : t === 'artifact' ? ARTIFACTS[id].name : t === 'unlock' ? UNLOCKS[id].name : t === 'orb' ? `${id} Spirit Orb${id > 1 ? 's' : ''}` : Chars.ACC[id].name;
+const rewardImg = ([t, id, n]) => t === 'item' ? Art.urls[id] : t === 'gear' ? Art.urls[id + '_' + n] : t === 'artifact' ? Art.urls[ARTIFACTS[id].icon] : t === 'skin' ? Chars.url(id) : t === 'unlock' ? Art.urls[UNLOCKS[id].icon] : t === 'orb' ? Art.urls.spiritOrb : Chars.wearUrl(id);
+const rewardDesc = ([t, id, n]) => t === 'item' ? ITEMS[id].desc : t === 'gear' ? id === 'drill' ? 'A drill that moves buildings, trees and rocks, and drills out landfill.' : (id === 'bow' ? `A bow that shoots for ${BOWS[n].dmg}. Needs arrows.` : 'A better shovel: finds more, more often.') : t === 'artifact' ? ARTIFACTS[id].desc : t === 'skin' ? 'A new playable character.' : t === 'unlock' ? UNLOCKS[id].desc : t === 'orb' ? 'Use them from your Bag for levels, hearts, stamina or damage.' : 'A cosmetic for your Wardrobe.';
 function grantReward(rw) {
   const [type, id] = rw;
+  if (type === 'item') { for (let i = 0; i < Math.min(rw[2], 12); i++) spawnDrop(id, i === 0 ? rw[2] - Math.min(rw[2], 12) + 1 : 1, G.p.x, G.p.y - 24, true); Snd.quest(); banner(rewardName(rw), ITEMS[id].desc); return; }
+  if (type === 'gear') { if (!gearGive(id, rw[2])) toast('You already have one as good or better.'); Snd.quest(); return; }
   if (type === 'skin') { if (!G.ward.skins.includes(id)) G.ward.skins.push(id); }
   else if (type === 'artifact') { if (!G.arts.includes(id)) G.arts.push(id); if (id === 'heart') G.energy = maxEnergy(); }
   else if (type === 'unlock') G.unlocks[id] = 1;
   else if (type === 'orb') { spawnDrop('spiritOrb', id, G.p.x, G.p.y - 24, true); Snd.quest(); return; }
   else if (!G.ward.items.includes(id)) G.ward.items.push(id);
   fxDirty(); recalcSlots(); Snd.quest();
-  if (type === 'artifact') banner('Artifact found', `${rewardName(rw)}: ${ARTIFACTS[id].desc}`);
-  else if (type === 'unlock') banner('Secret learned', `${rewardName(rw)}: ${UNLOCKS[id].desc}`);
-  else banner('Unlocked', `${rewardName(rw)} is in your Wardrobe`);
+  if (type === 'artifact') reveal('artifact', ARTIFACTS[id].icon, rewardName(rw), ARTIFACTS[id].desc);
+  else if (type === 'unlock') reveal('secret', UNLOCKS[id].icon, rewardName(rw), UNLOCKS[id].desc);
+  else reveal('outfit', rewardImg(rw), rewardName(rw), 'It is in your Wardrobe.');
 }
 Snd.talk = function () { for (let i = 0; i < 4; i++) this.tone(300 + Math.random() * 260, .05, 'square', .02, 0, i * .07); };
 
@@ -23,7 +25,10 @@ let npcClock = 0;
 function npcTick(dt) {
   if ((npcClock += dt) > 1) {
     npcClock = 0;
-    for (const id in NPCS) if (!G.npcs[id] && NPCS[id].when(G)) { arrive(id); if (NPCS[id].traveller) { npcClock = -20; break; } } // travellers turn up one at a time
+    const ready = Object.keys(NPCS).filter(id => !G.npcs[id] && NPCS[id].when(G));
+    for (const id of ready) if (!NPCS[id].traveller) arrive(id); // townsfolk move in as soon as they can
+    const tr = ready.filter(id => NPCS[id].traveller);
+    if (tr.length) { arrive(tr[Math.floor(Math.random() * tr.length)]); npcClock = -20; } // travellers turn up one at a time, in a different order each save
   }
   for (const id in G.npcs) {
     const n = G.npcs[id]; if (!n.here) continue;
@@ -87,8 +92,8 @@ const SKIN_FROM = { merchant: "Finish all of the Merchant's requests", fisher: "
 function npcGive(id) {
   const q = npcQuest(id); if (!q || !hasAll(q.need)) { Snd.err(); return; }
   takeAll(q.need); G.npcs[id].stage++; G.stats.npcDone++;
-  if (G.npcs[id].stage < NPCS[id].quests.length) G.npcs[id].qwait = nowDays() + QUEST_GAP; // their next request takes a while
-  grantReward(q.reward);
+  if (G.npcs[id].stage < NPCS[id].quests.length) G.npcs[id].qwait = nowDays() + QUEST_GAP * (1 - fx('questFast')); // their next request takes a while
+  grantReward(q.reward); ui.dlg = { id, step: 'thanks', line: thanksLine(id), pick: Math.random() };
   if (SKIN_FROM[id] && G.npcs[id].stage >= NPCS[id].quests.length && !G.ward.skins.includes(id)) setTimeout(() => grantReward(['skin', id]), 2700);
   save(); renderUI();
 }

@@ -21,6 +21,7 @@ function setupSandbox() {
 function sandboxExtras() {
   bannerQuietUntil = performance.now() + 6000;
   G.lands.forEach((l, i) => { try { landExtras(i); } catch (e) { } });
+  try { sandboxShops(); } catch (e) { }
   G.sbxExtras = 1; rebuildOcc();
 }
 function sbxTick() {
@@ -60,9 +61,15 @@ function summon(id, n = 1) {
 }
 const CMDS = {
   help: { use: 'help', desc: 'List the commands', run: () => Object.entries(CMDS).map(([k, c]) => `${c.use} - ${c.desc}`).join('\n') },
-  give: { use: 'give <item> [amount]', desc: 'Put items in your bag ("give all" for one stack of everything)', run: ([q, n]) => {
-    if (q === 'all') { let k = 0; for (const id in ITEMS) if (!addItem(id, 99)) k++; recalcSlots(); return `Gave ${k} stacks (the bag holds what fits).`; }
-    const id = findId(q, Object.keys(ITEMS)); if (!id) return `No item "${q}".`; const left = addItem(id, +n || 99); return `Gave ${(+n || 99) - left} ${ITEMS[id].name}.`; } },
+  give: { use: 'give <item> [amount]', desc: 'Put items in your bag. "give" or "give list" shows every item to pick from, "give all" gives 99 of everything', run: args => {
+    if (!args.length || args[0] === 'list') { openItemList(args.slice(1).join(' ')); return `Showing all ${Object.keys(ITEMS).length + GEAR().length} items, gear and artifacts. Tap one to get it.`; }
+    if (args[0] === 'all') { let k = 0; for (const id in ITEMS) if (!addItem(id, 99)) k++; recalcSlots(); return `Gave 99 of ${k} items (the bag holds what fits).`; }
+    const n = args.length > 1 && /^\d+$/.test(args[args.length - 1]) ? +args.pop() : 99, q = args.join(' ');
+    const id = findItem(q);
+    if (!id || squash(ITEMS[id].name) !== squash(q)) { const gk = squash(q), g = GEAR().find(x => squash(x.name) === gk) || (!id && GEAR().find(x => squash(x.name).includes(gk))); if (g) { giveGear(g.key); return ''; } }
+    if (!id) { openItemList(''); return `No item called "${q}". Pick one from the list.`; }
+    const left = addItem(id, n); return `Gave ${n - left} ${ITEMS[id].name}.`; } },
+  items: { use: 'items [search]', desc: 'Show every item to pick from', run: args => { openItemList(args.join(' ')); return ''; } },
   clearbag: { use: 'clearbag', desc: 'Empty your bag', run: () => { G.inv.length = 0; return 'Bag emptied.'; } },
   xp: { use: 'xp <amount>', desc: 'Gain experience', run: ([n]) => { addXP(+n || 100); return `+${+n || 100} XP.`; } },
   level: { use: 'level <n>', desc: 'Jump to a level (and get its skill points)', run: ([n]) => { n = Math.max(1, Math.min(200, +n || 10)); while (G.lvl < n) addXP(xpToNext(G.lvl) - G.xp); return `Level ${G.lvl}.`; } },
@@ -94,6 +101,83 @@ function runCmd(line) {
   if (!cmd) { sbxSay(`Unknown command "${c}". Type help.`, 'bad'); return; }
   try { const out = cmd.run(args); if (out) out.split('\n').forEach(l => sbxSay(l)); } catch (e) { sbxSay('That did not work: ' + e.message, 'bad'); }
   uiDirty(); save();
+}
+
+// ---------------- the item list: every item, tap to get it ----------------
+const squash = t => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function findItem(q) {
+  const k = squash(q); if (!k) return null; const ids = Object.keys(ITEMS);
+  return ids.find(id => squash(id) === k) || ids.find(id => squash(ITEMS[id].name) === k)
+    || ids.find(id => squash(ITEMS[id].name).startsWith(k)) || ids.find(id => squash(id).startsWith(k))
+    || ids.find(id => squash(ITEMS[id].name).includes(k)) || ids.find(id => squash(id).includes(k));
+}
+const ITEM_CATS = {
+  All: () => true,
+  Food: (id, d) => d.food > 0,
+  Seeds: (id, d) => !!d.seed,
+  Useful: (id, d) => !!d.use || isToolItem(id),
+  Materials: (id, d) => !(d.food > 0) && !d.seed && !d.use && !isToolItem(id),
+  Gear: () => false,
+  Artifacts: () => false,
+};
+// gear and artifacts aren't bag items: pickaxes, swords and shields are equipped, wands go on the hotbar, artifacts and shapes are kept
+const GEAR = () => [
+  ...Object.keys(TOOLS).map(k => ({ key: 'pick-' + k, cat: 'Gear', name: TOOLS[k].name, icon: 'pick_' + k, desc: `Pickaxe. Swing damage ${TOOLS[k].dmg}.`, has: () => G.tool === k, give: () => { G.tool = k; autoSlot('pick'); } })),
+  ...Object.keys(SWORDS).filter(k => k !== 'none').map(k => ({ key: 'sword-' + k, cat: 'Gear', name: SWORDS[k].name, icon: 'sword_' + k, desc: `Sword. Hits for ${SWORDS[k].dmg}.`, has: () => G.sword === k, give: () => { G.sword = k; autoSlot('sword'); } })),
+  ...Object.keys(SHIELDS).filter(k => k !== 'none').map(k => ({ key: 'shield-' + k, cat: 'Gear', name: SHIELDS[k].name, icon: 'shield_' + k, desc: `Shield. Takes ${Math.round(SHIELDS[k].def * 100)}% off hits and blocks ${Math.round(SHIELDS[k].block * 100)}%.`, has: () => G.shield === k, give: () => { G.shield = k; } })),
+  ...Object.keys(BOWS).filter(k => k !== 'none').map(k => ({ key: 'bow-' + k, cat: 'Gear', name: BOWS[k].name, icon: 'bow_' + k, desc: `Bow. Shoots for ${BOWS[k].dmg}.`, has: () => G.bow === k, give: () => { G.bow = k; autoSlot('bow'); } })),
+  { key: 'drill-basic', cat: 'Gear', name: 'Drill', icon: 'drill', desc: 'Moves buildings, trees and rocks, and drills out landfill.', has: () => G.drill !== 'none', give: () => { G.drill = 'basic'; autoSlot('drill'); } },
+  ...Object.keys(MAGNETS).filter(k => k !== 'none').map(k => ({ key: 'magnet-' + k, cat: 'Gear', name: MAGNETS[k].name, icon: 'magnet_' + k, desc: `Magnet. Pick things up from ${Math.round((1 + MAGNETS[k].r) * 100)}% as far away.`, has: () => G.magnet === k, give: () => { G.magnet = k; } })),
+  ...Object.keys(SHOVELS).filter(k => k !== 'none').map(k => ({ key: 'shovel-' + k, cat: 'Gear', name: SHOVELS[k].name, icon: 'shovel_' + k, desc: 'Shovel. Digs bare ground for buried finds.', has: () => G.shovel === k, give: () => { G.shovel = k; autoSlot('shovel'); } })),
+  ...Object.keys(WANDS).map(k => ({ key: 'wand-' + k, cat: 'Gear', name: WANDS[k].name, icon: 'wand_' + k, desc: `${WANDS[k].desc} ${WANDS[k].dmg} damage.`, has: () => G.wands.includes(k), give: () => { if (!G.wands.includes(k)) G.wands.push(k); autoSlot('wand:' + k); } })),
+  ...Object.keys(ARTIFACTS).map(k => ({ key: 'art-' + k, cat: 'Artifacts', name: ARTIFACTS[k].name, icon: ARTIFACTS[k].icon, desc: ARTIFACTS[k].desc, has: () => G.arts.includes(k), give: () => { if (!G.arts.includes(k)) G.arts.push(k); } })),
+  ...Object.keys(SHAPES).map(k => ({ key: 'shape-' + k, cat: 'Artifacts', name: SHAPES[k].name, icon: 'shape_' + k, desc: SHAPES[k].desc + ' Each tap adds one more.', has: () => G.shapes[k] > 0, give: () => { G.shapes[k] = (G.shapes[k] || 0) + 1; } })),
+];
+const gearOf = key => GEAR().find(g => g.key === key);
+function gearTip(key) {
+  const g = gearOf(key); if (!g) return '';
+  const n = key.startsWith('shape-') ? G.shapes[key.slice(6)] || 0 : 0;
+  return `<b><img src="${Art.urls[g.icon] || ''}" alt="">${esc(g.name)}</b><p>${esc(g.desc)}</p><p class="${g.has() ? 'ok' : 'sub'}">${g.has() ? (n ? `You have ${n}.` : key.startsWith('art-') || key.startsWith('wand-') ? 'You have this.' : 'Equipped.') : 'Tap to get it.'}</p>`;
+}
+function giveGear(key) {
+  const g = gearOf(key); if (!g) return;
+  g.give(); fxDirty(); recalcSlots(); uiDirty(true); save(); Snd.click();
+  sbxSay(key.startsWith('art-') || key.startsWith('shape-') ? `${g.name} is yours.` : key.startsWith('wand-') ? `${g.name} is on your hotbar.` : `Equipped ${g.name}.`, 'ok');
+  renderItemGrid();
+}
+const itl = { q: '', cat: 'All', amt: 99 };
+function itemMatches() {
+  const k = squash(itl.q);
+  return Object.keys(ITEMS).filter(id => ITEM_CATS[itl.cat](id, ITEMS[id]) && (!k || squash(ITEMS[id].name).includes(k) || squash(id).includes(k)))
+    .sort((a, b) => ITEMS[a].name.localeCompare(ITEMS[b].name));
+}
+function renderItemGrid() {
+  const g = $('sbxItemGrid'); if (!g) return; const list = itemMatches(), k = squash(itl.q);
+  const gear = GEAR().filter(x => (itl.cat === 'All' || itl.cat === x.cat) && (!k || squash(x.name).includes(k)));
+  const cells = gear.map(x => `<button class="sbxs inset it${x.has() ? ' own' : ''}" data-givegear="${x.key}" data-tip="g:${x.key}"><img src="${Art.urls[x.icon] || ''}" alt=""><span>${esc(x.name)}</span></button>`)
+    .concat(list.map(id => `<button class="sbxs inset it" data-giveitem="${id}" data-tip="i:${id}"><img src="${Art.urls[id] || ''}" alt=""><span>${esc(ITEMS[id].name)}</span></button>`));
+  g.innerHTML = cells.length ? cells.join('') : '<p class="sub">Nothing matches.</p>';
+  $('sbxItemCount').textContent = `${cells.length} of ${Object.keys(ITEMS).length + GEAR().length}`;
+}
+function renderItemList() {
+  const b = $('sbxItems'); if (!b) return;
+  b.innerHTML = `<input class="sbxsearch" id="sbxItemQ" type="text" spellcheck="false" autocomplete="off" placeholder="Search items" value="${esc(itl.q)}" aria-label="Search items">
+    <div class="sbxtabs">${Object.keys(ITEM_CATS).map(k => `<button class="tab sm${k === itl.cat ? ' on' : ''}" data-itcat="${k}"><span>${k}</span></button>`).join('')}</div>
+    <div class="sbxamt"><span class="sub">Amount</span>${[1, 10, 99, 999].map(n => `<button class="pbtn sm${itl.amt === n ? ' y' : ''}" data-itamt="${n}">${n}</button>`).join('')}<span class="sub" id="sbxItemCount" style="margin-left:auto"></span></div>
+    <div class="sbxgrid" id="sbxItemGrid"></div>`;
+  const q = $('sbxItemQ');
+  q.addEventListener('input', () => { itl.q = q.value; renderItemGrid(); });
+  for (const ev of ['keydown', 'keyup']) q.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') { e.preventDefault(); $('sbxItemBox').hidden = true; } });
+  renderItemGrid();
+}
+function openItemList(q = '') {
+  itl.q = q; if (q) itl.cat = 'All';
+  $('sbx').hidden = false; $('sbxItemBox').hidden = false; renderItemList(); renderSummons();
+  setTimeout(() => { const el = $('sbxItemQ'); if (el) { el.focus(); el.select(); } }, 0);
+}
+function giveFromList(id) {
+  const left = addItem(id, itl.amt); recalcSlots(); uiDirty(); save();
+  sbxSay(`Gave ${itl.amt - left} ${ITEMS[id].name}.`, itl.amt - left ? 'ok' : 'bad'); Snd.click();
 }
 
 // ---------------- the panel: console box and summon box ----------------
@@ -135,7 +219,13 @@ function sandboxHud() {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.sbtab) { sbxTab = d.sbtab; Snd.click(); renderSummons(); }
     else if (d.summon) { sbxSay(summon(d.summon, e.shiftKey ? 5 : 1), 'ok'); }
+    else if (d.giveitem) giveFromList(d.giveitem);
+    else if (d.givegear) giveGear(d.givegear);
+    else if (d.itcat) { itl.cat = d.itcat; Snd.click(); renderItemList(); }
+    else if (d.itamt) { itl.amt = +d.itamt; Snd.click(); renderItemList(); }
+    else if (d.sbx === 'items') { const box = $('sbxItemBox'); if (box.hidden) openItemList(); else box.hidden = true; Snd.click(); }
     else if (d.sbx === 'close') toggleSandboxPanel(false);
+    else if (d.sbx === 'itemsclose') { $('sbxItemBox').hidden = true; Snd.click(); }
     else if (d.cmd) runCmd(d.cmd);
   });
   $('bConsole').addEventListener('click', () => toggleSandboxPanel());

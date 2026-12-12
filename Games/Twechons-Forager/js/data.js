@@ -76,8 +76,18 @@ const DATA = (() => {
     jarWasp: { name: 'Wasp in a Jar', desc: 'A very cross wasp. Sell it, or use it in a Bug Terrarium.', sell: 30 },
     jarBeetle: { name: 'Beetle in a Jar', desc: 'A shiny beetle. Sell it, or use it in a Bug Terrarium.', sell: 20 },
     jarFirefly: { name: 'Firefly in a Jar', desc: 'Glows softly. Build a Firefly Lantern with it.', sell: 35 },
-    meat: { name: 'Raw Meat', desc: 'From animals. Cook it at a Campfire.', food: 6, sell: 8 },
+    meat: { name: 'Raw Meat', desc: 'From cows, sheep and pigs. Cook it at a Campfire or an Air Fryer.', food: 6, sell: 8 },
     steak: { name: 'Steak', desc: 'Cooked meat. Heals a heart.', food: 35, heal: 2, sell: 30 },
+    // round 19: the Air Fryer and what it makes
+    lureFeed: { name: 'Feed Lure', desc: 'Set it down and farm animals within 8 tiles wander over to it. Lasts a few minutes.', use: 'lure', sell: 6 },
+    lureSweet: { name: 'Sweet Lure', desc: 'Set it down and butterflies, beetles and wasps within 8 tiles flock to it. Lasts a few minutes.', use: 'lure', sell: 8 },
+    lureStink: { name: 'Stink Lure', desc: 'Set it down and enemies within 8 tiles go after the smell instead of you (unless you get close). Lasts a few minutes.', use: 'lure', sell: 10 },
+    rawChicken: { name: 'Raw Chicken', desc: 'From hunting chickens. Air fry it into wings or nuggets.', food: 4, sell: 6 },
+    wings: { name: 'Chicken Wings', desc: 'Crispy and saucy. Heals a heart.', food: 28, heal: 2, sell: 22 },
+    nuggets: { name: 'Chicken Nuggets', desc: 'Bite-sized and golden. Heals half a heart.', food: 14, heal: 1, sell: 10 },
+    pumpkinFries: { name: 'Pumpkin Fries', desc: 'Crunchy orange fries.', food: 14, sell: 7 },
+    crispyShrooms: { name: 'Crispy Mushrooms', desc: 'Golden fried mushrooms. Heals half a heart.', food: 24, heal: 1, sell: 14 },
+    cheeseSticks: { name: 'Cheese Sticks', desc: 'Melty in the middle. Heals a heart.', food: 30, heal: 2, sell: 26 },
     drill: { name: 'Landfill Drill', desc: 'Hold it and tap a landfill tile to dig it back out. You get the stone and clay back.', use: 'drill', sell: 60 },
     // round 10: the four far biomes
     voidShard: { name: 'Void Shard', desc: 'A sliver of nothing, cold to the touch. From the Voidland.', sell: 30 },
@@ -129,6 +139,7 @@ const DATA = (() => {
   // artifacts: permanent passive bonuses earned from townsfolk and the shrine
   // fx keys are shared with skills and shapes (see fx() in the engine)
   const ARTIFACTS = {
+    beeVeil: { name: "Beekeeper's Veil", icon: 'beeVeil', desc: 'Wasps keep their distance and never sting you.', fx: { veil: 1 } },
     boots: { name: "Traveler's Boots", icon: 'a_boots', desc: 'Move 15% faster.', fx: { speed: .15 } },
     luckycoin: { name: 'Lucky Coin', icon: 'a_coin', desc: '50% more coin drops.', fx: { coinDrop: .5 } },
     heart: { name: 'Heart of the Isles', icon: 'a_heart', desc: '+40 max energy.', fx: { energy: 40 } },
@@ -202,7 +213,7 @@ const DATA = (() => {
   };
   // wildlife: tap an animal when it sparkles to collect from it
   const ANIMALS = {
-    chicken: { name: 'Chicken', product: 'egg', cd: 35, speed: 20, hp: 3, meat: 1 },
+    chicken: { name: 'Chicken', product: 'egg', cd: 35, speed: 20, hp: 3, meat: 1, meatId: 'rawChicken' },
     cow: { name: 'Cow', product: 'milk', cd: 55, speed: 12, hp: 9, meat: 3 },
     sheep: { name: 'Sheep', product: 'wool', cd: 50, speed: 14, hp: 6, meat: 2 },
     pig: { name: 'Pig', product: 'truffle', cd: 80, speed: 16, hp: 7, meat: 2 },
@@ -210,6 +221,8 @@ const DATA = (() => {
   // wallet and bag tiers, crafted in order at the Sewing Station
   const WALLETS = [5, 15, 30, 60, 100, 200]; // % more coins
   const BAGS = [4, 4, 6, 8]; // extra slots per tier
+  // shields: def takes that share off every hit you take; block is the chance to stop a hit completely
+  const SHIELDS = { none: { name: 'No shield', def: 0, block: 0, tier: 0 }, wood: { name: 'Wooden Shield', def: .1, block: .06, tier: 1 }, iron: { name: 'Iron Shield', def: .18, block: .1, tier: 2 }, gold: { name: 'Gold Shield', def: .25, block: .14, tier: 3 }, crystal: { name: 'Crystal Shield', def: .32, block: .18, tier: 4 }, void: { name: 'Void Shield', def: .4, block: .22, tier: 5 } };
   const SWORDS = { none: { name: 'No weapon', dmg: 0, tier: 0 }, iron: { name: 'Iron Sword', dmg: 3, tier: 1 }, gold: { name: 'Gold Sword', dmg: 5, tier: 2 }, shade: { name: 'Shade Blade', dmg: 8, tier: 3 }, void: { name: 'Void Blade', dmg: 12, tier: 4 }, rift: { name: 'Rift Saber', dmg: 18, tier: 5 } };
 
   // drops: [item, min, max, chance=1]
@@ -319,7 +332,22 @@ const DATA = (() => {
     shovel: { out: 'shovel', n: 1, in: { ironBar: 2, wood: 6 }, t: 6 },
     drill: { out: 'drill', n: 1, in: { ironBar: 6, goldBar: 2, copperBar: 3 }, t: 10 },
     steak: { out: 'steak', n: 1, in: { meat: 1, coal: 1 }, t: 4 },
-    cosmicPick: { out: 'pick_cosmic', special: 'tool', tool: 'cosmic', in: { voidIngot: 3, starAlloy: 3, emerald: 2 }, t: 16 },
+    lureFeed: { out: 'lureFeed', n: 2, in: { wheat: 4, berries: 4 }, t: 3 },
+    lureSweet: { out: 'lureSweet', n: 2, in: { berries: 6, flower: 2 }, t: 3 },
+    lureStink: { out: 'lureStink', n: 2, in: { meat: 1, bones: 2, mushroom: 1 }, t: 4 },
+    afWings: { out: 'wings', n: 2, in: { rawChicken: 2 }, t: 5 },
+    afNuggets: { out: 'nuggets', n: 4, in: { rawChicken: 1, bread: 1 }, t: 5 },
+    afSteak: { out: 'steak', n: 1, in: { meat: 1 }, t: 3 },
+    afFries: { out: 'pumpkinFries', n: 3, in: { pumpkin: 1 }, t: 4 },
+    afShrooms: { out: 'crispyShrooms', n: 1, in: { mushroom: 3 }, t: 3 },
+    afCheese: { out: 'cheeseSticks', n: 2, in: { cheese: 1, bread: 1 }, t: 4 },
+    cosmicPick: { out: 'pick_cosmic', special: 'tool', tool: 'cosmic', in: { voidIngot: 3, starAlloy: 3, emerald: 2 }, t: 16, label: 'Cosmic Pickaxe' },
+    woodShield: { out: 'shield_wood', special: 'shield', shield: 'wood', in: { wood: 20, ironBar: 1 }, t: 6, label: 'Wooden Shield' },
+    ironShield: { out: 'shield_iron', special: 'shield', shield: 'iron', in: { ironBar: 8, wood: 6 }, t: 8, label: 'Iron Shield' },
+    goldShield: { out: 'shield_gold', special: 'shield', shield: 'gold', in: { goldBar: 6, ironBar: 4 }, t: 9.6, label: 'Gold Shield' },
+    crystalShield: { out: 'shield_crystal', special: 'shield', shield: 'crystal', in: { crystal: 8, goldBar: 4, silverBar: 3 }, t: 12.8, label: 'Crystal Shield' },
+    voidShield: { out: 'shield_void', special: 'shield', shield: 'void', in: { voidBar: 5, obsidian: 8, voidShard: 4 }, t: 16, label: 'Void Shield' },
+    beeVeil: { out: 'beeVeil', special: 'artifact', art: 'beeVeil', in: { cloth: 4, thread: 6, wood: 2 }, t: 6, label: "Beekeeper's Veil" },
     riftSword: { out: 'sword_rift', special: 'sword', sword: 'rift', in: { voidIngot: 4, starAlloy: 2, candyCane: 6 }, t: 16, label: 'Rift Saber' },
     voidIngot: { out: 'voidIngot', n: 1, in: { voidShard: 2, nullDust: 2, voidBar: 1 }, t: 10 },
     rope: { out: 'rope', n: 1, in: { vine: 4 }, t: 4 },
@@ -405,9 +433,10 @@ const DATA = (() => {
   const STRUCTS = {
     furnace: { cat: 'make', name: 'Furnace', w: 2, h: 2, kind: 'craft', cost: { stone: 8 }, desc: 'Smelts ore into bars and bakes food.', recipes: ['coal', 'brick', 'ironBar', 'goldBar', 'copperBar', 'silverBar', 'voidBar', 'glass', 'bakedBerries'], light: [46, '#ff8a3a'], lit: 'active' },
     forge: { cat: 'make', name: 'Forge', w: 2, h: 2, kind: 'craft', cost: { stone: 12, brick: 4, ironBar: 2 }, skill: 'industry', desc: 'Mints metal bars into coins.', recipes: ['coinsGold', 'coinsSilver', 'coinsIron'], light: [46, '#ff8a3a'], lit: 'active' },
-    anvil: { cat: 'make', name: 'Anvil', w: 2, h: 2, kind: 'craft', cost: { stone: 10, ironBar: 3, wood: 5 }, skill: 'toolsmith', desc: 'Forges stronger pickaxes and swords, and the Landfill Drill.', recipes: ['ironPick', 'goldPick', 'crystalPick', 'voidPick', 'cosmicPick', 'ironSword', 'goldSword', 'shadeSword', 'voidSword', 'riftSword', 'drill', 'shovel'] },
-    sewing: { cat: 'make', name: 'Sewing Station', w: 2, h: 2, kind: 'craft', cost: { wood: 10, cotton: 4 }, skill: 'sewing', desc: 'Spins cotton, weaves cloth, stitches bags and wallets.', recipes: ['thread', 'cloth', 'bag1', 'bag2', 'bag3', 'bag4', 'wallet1', 'wallet2', 'wallet3', 'wallet4', 'wallet5', 'wallet6'] },
-    campfire: { cat: 'make', name: 'Campfire', w: 1, h: 1, kind: 'craft', cost: { wood: 5, stone: 3 }, desc: 'Cooks bread, soup and bakes. Lights the night.', recipes: ['bread', 'pumpkinSoup', 'mushroomStew', 'campBerries', 'steak'], light: [70, '#ff9a48'], flicker: 1 },
+    anvil: { cat: 'make', name: 'Anvil', w: 2, h: 2, kind: 'craft', cost: { stone: 10, ironBar: 3, wood: 5 }, skill: 'toolsmith', desc: 'Forges stronger pickaxes, swords and shields, and the Landfill Drill.', recipes: ['ironPick', 'goldPick', 'crystalPick', 'voidPick', 'cosmicPick', 'ironSword', 'goldSword', 'shadeSword', 'voidSword', 'riftSword', 'woodShield', 'ironShield', 'goldShield', 'crystalShield', 'voidShield', 'drill', 'shovel'] },
+    sewing: { cat: 'make', name: 'Sewing Station', w: 2, h: 2, kind: 'craft', cost: { wood: 10, cotton: 4 }, skill: 'sewing', desc: 'Spins cotton, weaves cloth, stitches bags and wallets.', recipes: ['thread', 'cloth', 'bag1', 'bag2', 'bag3', 'bag4', 'beeVeil', 'wallet1', 'wallet2', 'wallet3', 'wallet4', 'wallet5', 'wallet6'] },
+    airFryer: { cat: 'make', name: 'Air Fryer', w: 1, h: 1, kind: 'craft', cost: { ironBar: 4, copperBar: 2, glass: 2, coal: 4 }, desc: 'Crisps up wings, nuggets, steak, fries and more. No coal needed, and quicker than a fire.', recipes: ['afWings', 'afNuggets', 'afSteak', 'afFries', 'afShrooms', 'afCheese'] },
+    campfire: { cat: 'make', name: 'Campfire', w: 1, h: 1, kind: 'craft', cost: { wood: 5, stone: 3 }, desc: 'Cooks bread, soup and bakes, and mixes up lures. Lights the night.', recipes: ['bread', 'pumpkinSoup', 'mushroomStew', 'campBerries', 'steak', 'lureFeed', 'lureSweet', 'lureStink'], light: [70, '#ff9a48'], flicker: 1 },
     windmill: { cat: 'make', name: 'Windmill', w: 2, h: 2, kind: 'craft', cost: { wood: 20, brick: 6, cloth: 2 }, skill: 'agriculture', desc: 'Grinds wheat into flour.', recipes: ['flour'] },
     plot: { cat: 'farm', name: 'Farm Plot', w: 1, h: 1, kind: 'plot', walk: 1, cost: { wood: 2, stone: 1 }, desc: 'Plant seeds here. Rain and sprinklers water it.' },
     sprinkler: { cat: 'farm', name: 'Sprinkler', w: 1, h: 1, kind: 'decor', cost: { ironBar: 2, glass: 1 }, skill: 'agriculture', desc: 'Keeps plots within 2 tiles watered (crops grow 80% faster).' },
@@ -449,12 +478,14 @@ const DATA = (() => {
     observatory: { cat: 'weather', name: 'Observatory', w: 2, h: 2, kind: 'decor', cost: { glass: 12, silverBar: 4, brick: 15 }, desc: 'Watches the sky: shows when the next natural disaster will hit.' },
     // round 12: home
     bed: { cat: 'home', name: 'Bed', w: 1, h: 2, kind: 'bed', cost: { wood: 12, cloth: 3, wool: 2 }, desc: 'Sleep through the night until morning. You wake up here after fainting.' },
-    lighthouse: { cat: 'auto', name: 'Lighthouse', w: 1, h: 1, kind: 'beacon', cost: { stone: 30, brick: 12, glass: 4, ironBar: 2 }, light: [70, '#fff3b0'], desc: 'Mining, chopping, hunting, fighting and harvesting within 5 tiles drop 30% more (not crafting). Overlapping lighthouses stack.' },
+    lighthouse: { cat: 'auto', name: 'Lighthouse', w: 1, h: 1, kind: 'beacon', cost: { stone: 30, brick: 12, glass: 4, ironBar: 2 }, light: [70, '#fff3b0'], desc: 'Mining, chopping, hunting, fighting and harvesting within 5 tiles drop 30% more (not crafting). Overlapping lighthouses multiply each other.' },
     powerplant: { cat: 'auto', name: 'Power Plant', w: 2, h: 2, kind: 'power', cost: { brick: 20, ironBar: 8, copperBar: 6, coal: 15 }, desc: 'Crafting stations within 4 tiles work 50% faster. Overlapping power plants stack.' },
+    shop: { cat: 'home', name: 'Traveller Shop', w: 2, h: 2, kind: 'shop', cost: { wood: 30, brick: 15, glass: 4, cloth: 4 }, desc: 'A shop run by a traveller you have helped. Its stock is everyday goods that change every morning. (Travellers\' own shops, which open on new land, sell their speciality.)' },
+    notice: { cat: 'trade', name: 'Notice Board', w: 2, h: 1, kind: 'notice', cost: { wood: 12, cloth: 1 }, desc: 'Shows when each traveller\'s next request starts, who might turn up next, and when the next shop opens.' },
     tent: { cat: 'home', name: 'Tent', w: 2, h: 2, kind: 'home', rate: 80, cap: 30, cost: { wood: 20, cloth: 4 }, desc: 'A home for a traveller whose requests you have finished. They gather things for you while they live here. Upgrade it to a House later.' },
     house: { cat: 'none', name: 'House', w: 2, h: 2, kind: 'home', rate: 40, cap: 90, hidden: 1, cost: { wood: 60, cloth: 4, brick: 20, glass: 6, ironBar: 4 }, up: { wood: 40, brick: 20, glass: 6, ironBar: 4 }, desc: 'A proper house. Its resident gathers twice as fast and stores more.' },
-    crate: { cat: 'home', name: 'Storage Crate', w: 1, h: 1, kind: 'storage', slots: 12, cost: { wood: 16, ironBar: 1 }, desc: 'Holds 12 stacks of anything. Tap it to put things in or take them out.' },
-    vault: { cat: 'home', name: 'Vault', w: 2, h: 2, kind: 'storage', slots: 36, cost: { ironBar: 10, goldBar: 4, brick: 12 }, desc: 'A big safe that holds 36 stacks.' },
+    crate: { cat: 'home', name: 'Storage Crate', w: 1, h: 1, kind: 'storage', slots: 6, cost: { wood: 16, ironBar: 1 }, desc: 'Holds 6 kinds of items, as many of each as you like. Tap it to put things in or take them out.' },
+    vault: { cat: 'home', name: 'Vault', w: 2, h: 2, kind: 'storage', slots: 18, cost: { ironBar: 10, goldBar: 4, brick: 12 }, desc: 'A big safe that holds 18 kinds of items, as many of each as you like.' },
     fireflyJar: { cat: 'home', name: 'Firefly Lantern', w: 1, h: 1, kind: 'decor', cost: { jarFirefly: 1, ironBar: 1 }, desc: 'A firefly in a jar on a post. Glows all night.', light: [56, '#d2ff8c'] },
     butterflyJar: { cat: 'home', name: 'Butterfly Display', w: 1, h: 1, kind: 'decor', cost: { jarButterfly: 2, wood: 4 }, desc: 'Two butterflies in a glass case.' },
     terrarium: { cat: 'home', name: 'Bug Terrarium', w: 2, h: 1, kind: 'decor', cost: { jarBeetle: 2, jarWasp: 1, glass: 4, wood: 6 }, desc: 'Beetles and a wasp in a little glass world.' },
@@ -630,8 +661,8 @@ const DATA = (() => {
 
   // Enemies. where: biome list; night: only spawns at night; nightAll: also anywhere at night once you own `after` lands
   const ENEMIES = {
-    goo: { name: 'Goo', hp: 4, dmg: 1, armor: 0, speed: 26, xp: 4, hop: 1, sprite: 'goo', where: ['gloom'], night: ['grass'], drops: [['goo', 1, 2]], coin: .3 },
-    magmaGoo: { name: 'Magma Goo', hp: 12, dmg: 2, armor: 1, speed: 28, xp: 9, hop: 1, sprite: 'magmaGoo', where: ['volcano'], drops: [['ember', 1, 1], ['goo', 1, 1]], coin: .5 },
+    goo: { name: 'Goo', hp: 3, dmg: 1, armor: 0, speed: 20, xp: 4, hop: 1, spawn: .2, hitGap: 1.8, sprite: 'goo', where: ['gloom'], night: ['grass'], drops: [['goo', 1, 2]], coin: .3 },
+    magmaGoo: { name: 'Magma Goo', hp: 9, dmg: 2, armor: 1, speed: 22, spawn: .6, hitGap: 1.8, xp: 9, hop: 1, sprite: 'magmaGoo', where: ['volcano'], drops: [['ember', 1, 1], ['goo', 1, 1]], coin: .5 },
     sandyStick: { name: 'Dust Stick', hp: 8, dmg: 1, armor: 0, speed: 42, xp: 7, look: 'dustStick', where: ['desert'], drops: [['sand', 1, 3], ['bones', 1, 1, .5]], coin: .4 },
     voidling: { name: 'Voidling', hp: 40, dmg: 3, armor: 3, speed: 30, xp: 34, sprite: 'voidling', blink: 1, where: ['void'], drops: [['voidEssence', 1, 1], ['nullDust', 1, 1, .4]], coin: .8 },
     snapper: { name: 'Snapper', hp: 36, dmg: 3, armor: 2, speed: 0, xp: 28, sprite: 'snapper', still: 1, shoot: { every: 2.2, speed: 90, dmg: 3, col: '#7bdc69' }, where: ['jungle'], drops: [['seedPod', 1, 1], ['vine', 1, 2]], coin: .6 },
@@ -777,5 +808,5 @@ const DATA = (() => {
   const xpToNext = lvl => Math.round(30 * Math.pow(1.16, lvl - 1) + 20 * lvl);
   const DAY_LEN = 420; // seconds for a full day/night
 
-  return { ITEMS, RES, BIOMES, GW, GH, START, biomeAt, RECIPES, TOOLS, CATS, STRUCTS, CROPS, SHOP, SKILLS, QUESTS, ARTIFACTS, SHAPES, FAR: ['void', 'jungle', 'space', 'candy'], WALLETS, BAGS, SWORDS, ENEMIES, BOSSES, NPCS, SHRINE, BOUNTY, ORBS, UNLOCKS, WANDS, DUNGEONS, DISASTERS, ANIMALS, WITCH, MUSIC, MUSIC_FREQ, landPrice, xpToNext, DAY_LEN };
+  return { ITEMS, RES, BIOMES, GW, GH, START, biomeAt, RECIPES, TOOLS, CATS, STRUCTS, CROPS, SHOP, SKILLS, QUESTS, ARTIFACTS, SHAPES, FAR: ['void', 'jungle', 'space', 'candy'], WALLETS, BAGS, SWORDS, SHIELDS, ENEMIES, BOSSES, NPCS, SHRINE, BOUNTY, ORBS, UNLOCKS, WANDS, DUNGEONS, DISASTERS, ANIMALS, WITCH, MUSIC, MUSIC_FREQ, landPrice, xpToNext, DAY_LEN };
 })();

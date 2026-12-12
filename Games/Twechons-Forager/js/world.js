@@ -35,13 +35,15 @@ function spawnFoes() {
   for (let tries = 0; tries < 12; tries++) {
     const tx = lx * LS + irand(1, LS - 2), ty = ly * LS + irand(1, LS - 2), x = (tx + .5) * T, y = (ty + .7) * T;
     if (!walkable(tx, ty) || Math.hypot(x - G.p.x, y - G.p.y) < 110 || warded(x, y)) continue;
-    makeFoe(ks[irand(0, ks.length - 1)], x, y, i); return;
+    const k = ks[irand(0, ks.length - 1)];
+    if (Math.random() > (ENEMIES[k].spawn ?? 1)) return; // some enemies (goos) only turn up some of the time
+    makeFoe(k, x, y, i); return;
   }
 }
 function makeFoe(k, x, y, land, boss) {
   const e = boss ? BOSSES[k] : ENEMIES[k];
   const f = { k, x, y, hp: e.hp, max: e.hp, land, boss: !!boss, t: 0, cd: 1, kbx: 0, kby: 0, dir: 1, hopT: rand(.2, 1), air: 0, z: 0, born: time, flash: 0, wander: rand(0, 6), r: boss ? 12 : 0, act: 2 };
-  if (!boss) { f.skin = e.look === 'shadow' ? SHADOW_SKINS[irand(0, 2)] : e.look; f.night = !e.where.includes(G.lands[land]?.b); }
+  if (!boss) { f.skin = e.look === 'shadow' ? SHADOW_SKINS[irand(0, 2)] : e.look; f.night = !e.where.includes(G.lands[land]?.b) && isNight(); } // only night-time spawns melt away at dawn (the odd goo that turns up by day stays)
   foes.push(f);
   for (let i = 0; i < 10; i++) puff(x, y - 6, f.k === 'shadow' || f.k === 'hollow' ? '#b884ff' : f.k === 'magmaGoo' ? '#ff7a2e' : '#9eff8f', 30, .5, 2);
   return f;
@@ -62,8 +64,10 @@ function foeTick(f, dt) {
   if (Math.abs(f.kbx) + Math.abs(f.kby) > 2) { foeMove(f, f.kbx * dt, f.kby * dt); f.kbx *= Math.pow(.002, dt); f.kby *= Math.pow(.002, dt); }
   if (f.dying !== undefined) { f.dying += dt; return; }
   if (f.night && !isNight() && f.t > 1) { f.dying = 0; for (let i = 0; i < 8; i++) puff(f.x, f.y - 8, '#b884ff', 26, .6, 2); return; }
-  const dx = G.p.x - f.x, dy = G.p.y - f.y, d = Math.hypot(dx, dy) || 1;
-  const chase = d < (f.boss ? 400 : 120);
+  const pdx = G.p.x - f.x, pdy = G.p.y - f.y, pd = Math.hypot(pdx, pdy) || 1;
+  const lu = !f.boss && !G.dg && pd > 40 ? lureNear('monster', f.x, f.y) : null; // a Stink Lure pulls it away, unless you're right next to it
+  const dx = lu ? lu.x - f.x : pdx, dy = lu ? lu.y - f.y : pdy, d = lu ? Math.hypot(dx, dy) || 1 : pd;
+  const chase = lu ? d > 12 : d < (f.boss ? 400 : 120);
   if (f.boss) bossAI(f, dt, dx, dy, d);
   else if (e.hop) { // goos hop in short bursts
     f.hopT -= dt;
@@ -89,7 +93,7 @@ function foeTick(f, dt) {
     if (Math.abs(mx) > .2) f.dir = Math.sign(mx);
   }
   // voidlings blink next to you
-  if (e.blink && chase && f.dying === undefined) {
+  if (e.blink && chase && !lu && f.dying === undefined) {
     f.bk = (f.bk ?? rand(2, 4)) - dt;
     if (f.bk <= 0) {
       f.bk = rand(3.5, 5.5);
@@ -97,16 +101,16 @@ function foeTick(f, dt) {
     }
   }
   // snappers and aliens shoot
-  if (e.shoot && d < 140 && f.dying === undefined) {
+  if (e.shoot && pd < 140 && f.dying === undefined) {
     f.sh = (f.sh ?? rand(1, 2)) - dt;
     if (f.sh <= 0) {
-      f.sh = e.shoot.every * rand(.85, 1.15); const a = Math.atan2(G.p.y - 10 - (f.y - 10), dx);
+      f.sh = e.shoot.every * rand(.85, 1.15); const a = Math.atan2(G.p.y - 10 - (f.y - 10), pdx);
       shots.push({ x: f.x + f.dir * 4, y: f.y - 10, vx: Math.cos(a) * e.shoot.speed, vy: Math.sin(a) * e.shoot.speed, t: 0, life: 2, dmg: foeDmg(e, e.shoot.dmg), foe: 1, col: e.shoot.col });
       Snd.zap();
     }
   }
   // touching the player hurts
-  if (d < 11 + f.r && f.cd <= 0 && f.z < 3) { const hp0 = G.hp; hurtPlayer(f.boss ? e.dmg : foeDmg(e, e.dmg), f.x, f.y); f.cd = 1; if (G.hp < hp0 && fx('thorns') && f.dying === undefined) hitFoe(f, fx('thorns'), G.p.x, G.p.y); }
+  if (pd < 11 + f.r && f.cd <= 0 && f.z < 3) { const hp0 = G.hp; hurtPlayer(f.boss ? e.dmg : foeDmg(e, e.dmg), f.x, f.y); f.cd = e.hitGap || 1; if (G.hp < hp0 && fx('thorns') && f.dying === undefined) hitFoe(f, fx('thorns'), G.p.x, G.p.y); }
 }
 
 // ---------------- bosses ----------------
@@ -173,12 +177,14 @@ function attack(f) {
   G.energy = Math.max(0, G.energy - .5 * Math.max(.3, 1 - fx('thrift')));
   const crit = Math.random() < fx('crit'); if (crit) float('Crit!', f.x, f.y - 30, '#ffd23f');
   hitFoe(f, weaponDmg() * (crit ? 2 : 1), G.p.x, G.p.y);
+  if (fx('sweep') && toolKind() === 'sword') for (const g of foes) if (g !== f && g.dying === undefined && Math.hypot(g.x - f.x, g.y - f.y) < 30) hitFoe(g, weaponDmg() * .5, G.p.x, G.p.y); // Sweeping Edge
   if (toolKind() === 'pick' && !G.hint5) { G.hint5 = 1; toast('Pickaxes are weak in a fight. Forge a sword at the Anvil.'); }
 }
 let armorMsgT = 0;
 function hitFoe(f, d, sx, sy, knock = 1) {
   if (f.dying !== undefined) return;
   if ((f.boss || f.guard) && fx('bossBane')) d = Math.round(d * (1 + fx('bossBane')));
+  if (fx('rage') && G.hp <= 4) d = Math.round(d * (1 + fx('rage')) * 100) / 100; // Berserker
   const ar = defOf(f)?.armor || 0, raw = d; if (ar) d = Math.max(1, d - ar); // armor takes a flat bite out of every hit
   if (ar && d <= raw / 2 && armorMsgT <= time) { armorMsgT = time + 8; toast(`${defOf(f).name} is armored (${ar}). A stronger weapon cuts through.`); }
   f.hp -= d; f.flash = .1; combatT = 0;
@@ -201,7 +207,7 @@ function killFoe(f) {
   if (!f.boss) {
     if (f.mini && Math.random() < .5) return;
     for (const [id, a, b, ch = 1] of e.drops) if (Math.random() < ch) for (let n = boostN(irand(a, b), f.x, f.y - 6); n > 0; n--) spawnDrop(id, 1, f.x, f.y - 6);
-    if (Math.random() < e.coin) spawnDrop('coin', irand(1, 3), f.x, f.y - 6);
+    if (Math.random() < e.coin * COIN_LUCK * (1 + fx('coinDrop'))) spawnDrop('coin', irand(1, 3), f.x, f.y - 6);
     if (Math.random() < fx('lootBonus') && e.drops[0]) spawnDrop(e.drops[0][0], 1, f.x, f.y - 6);
     if (Math.random() < fx('orbDrop')) spawnDrop('spiritOrb', 1, f.x, f.y - 6);
     if (Math.random() < fx('lifesteal') && G.hp < maxHP()) { G.hp++; float('+0.5 heart', G.p.x, G.p.y - 40, '#ff9aa6'); }
@@ -219,7 +225,9 @@ function killFoe(f) {
 function hurtPlayer(d, sx, sy) {
   if (G.iT > 0 || G.hp <= 0 || (SBX() && G.sbx && G.sbx.god)) return;
   if (Math.random() < fx('dodge')) { G.iT = .4; float('Dodge!', G.p.x, G.p.y - 40, '#8fe6fb'); return; }
-  const n = Math.max(1, Math.round(d * (1 - Math.min(.6, fx('defense')))));
+  const S = SHIELDS[G.shield] || SHIELDS.none;
+  if (S.block && Math.random() < S.block) { G.iT = .5; float('Blocked!', G.p.x, G.p.y - 40, '#dde2ec'); Snd.tone(900, .05, 'square', .05, -.4); Snd.tone(420, .08, 'triangle', .05); for (let i = 0; i < 6; i++) puff(G.p.x - (G.dir || 1) * 6, G.p.y - 10, '#ffffff', 40, .3, 1); return; }
+  const n = Math.max(1, Math.round(d * (1 - Math.min(.6, fx('defense'))) * (1 - S.def)));
   G.hp -= n; G.iT = .9; G.hurtT = .12; combatT = 0; regenT = 0;
   const a = Math.atan2(G.p.y - sy, G.p.x - sx); moveBy(Math.cos(a) * 9, Math.sin(a) * 9);
   shake(2.6, .16); Snd.hurt(); float(`-${n / 2}`, G.p.x, G.p.y - 40, '#ff6a7a');
@@ -230,7 +238,7 @@ function hurtPlayer(d, sx, sy) {
 // fainting drops a tenth of your coins and about a third of every stack in a Lost Bag where you fell
 function die() {
   const loss = Math.floor(G.coins * .1), items = {};
-  for (const s of G.inv) { const n = Math.floor(s.n * .3); if (n) items[s.id] = (items[s.id] || 0) + n; }
+  for (const s of G.inv) { if (isToolItem(s.id)) continue; const n = Math.floor(s.n * .3); if (n) items[s.id] = (items[s.id] || 0) + n; } // tools stay with you
   for (const [id, n] of Object.entries(items)) take(id, n);
   const at = G.dg ? { x: (G.dg.tx + 1) * T, y: (G.dg.ty + 2) * T + 6 } : { x: G.p.x, y: G.p.y };
   const lostBefore = !!G.lost;
@@ -297,6 +305,10 @@ function landExtras(i) {
   } else if (b === 'volcano' && !G.puz.heartAltar) {
     G.puz.heartAltar = 1; putStruct('heartAltar', cx, cy, { found: 1 });
     say('Altar of Hearts', 'Give up a heart for a gift');
+  } else if (b === 'grass' && placeGrassFind(i)) {
+    // a Wishing Well, picnic, cart, fairy ring or wild hive (see meadow.js)
+  } else if (shopDue() && spawnShop(i, cx, cy)) {
+    // a traveller opened a shop here (see shops.js)
   } else if (b !== 'grass' && G.bought >= 3 && Math.random() < .35 || G.bought % 5 === 0 && G.bought >= 5) {
     if (putStruct('dungeon', cx, cy)) say('Dungeon gate', 'Stairs lead down into the dark');
   } else if (Math.random() < Math.min(.85, .35 * (1 + fx('chestFind')))) placeChest(i);
@@ -388,18 +400,23 @@ function collectRod(s) {
 // ---------------- hotbar ----------------
 // 10 slots you fill yourself from the Bag: tools ('pick', 'sword', 'wand:spark'), or food, potions and scrolls.
 // Whatever slot is selected is what's in your hand: a pickaxe mines, a sword or wand fights, food is eaten on click.
-const isToolId = v => v === 'pick' || v === 'sword' || (v && v.startsWith('wand:'));
+const isToolId = v => v === 'pick' || v === 'sword' || v === 'shovel' || v === 'bow' || v === 'drill' || (v && v.startsWith('wand:'));
 const toolOf = () => { const v = G.bar[G.active]; return isToolId(v) ? v : null; };
 const toolKind = () => (toolOf() || '').split(':')[0] || null;
 const heldItem = () => { const v = G.bar[G.active]; return v && !isToolId(v) && ITEMS[v] ? v : null; };
-const toolIcon = t => !t ? null : t === 'pick' ? 'pick_' + G.tool : t === 'sword' ? 'sword_' + G.sword : t.startsWith('wand:') ? 'wand_' + t.slice(5) : t;
-const toolName = t => !t ? 'Empty' : t === 'pick' ? TOOLS[G.tool].name : t === 'sword' ? SWORDS[G.sword].name : t.startsWith('wand:') ? WANDS[t.slice(5)].name : itemName(t);
+const toolIcon = t => !t ? null : t === 'pick' ? 'pick_' + G.tool : t === 'sword' ? 'sword_' + G.sword : t === 'shovel' ? 'shovel_' + G.shovel : t === 'bow' ? 'bow_' + G.bow : t === 'drill' ? 'drill' : t.startsWith('wand:') ? 'wand_' + t.slice(5) : t;
+const toolName = t => !t ? 'Empty' : t === 'pick' ? TOOLS[G.tool].name : t === 'sword' ? SWORDS[G.sword].name : t === 'shovel' ? SHOVELS[G.shovel].name : t === 'bow' ? BOWS[G.bow].name : t === 'drill' ? 'Drill' : t.startsWith('wand:') ? WANDS[t.slice(5)].name : itemName(t);
 // every tool you own, for the Bag's hotbar picker
-const ownedTools = () => ['pick', ...(G.sword !== 'none' ? ['sword'] : []), ...G.wands.map(w => 'wand:' + w)];
+const ownedTools = () => ['pick', ...(G.sword !== 'none' ? ['sword'] : []), ...(G.bow !== 'none' ? ['bow'] : []), ...(G.shovel !== 'none' ? ['shovel'] : []), ...(G.drill !== 'none' ? ['drill'] : []), ...G.wands.map(w => 'wand:' + w)];
 let needToolT = 0;
 function needTool(what, verb) { if (time < needToolT) return; needToolT = time + 3; const slot = G.bar.findIndex(t => isToolId(t) && (what.includes('pickaxe') ? t === 'pick' : t !== 'pick')); toast(slot >= 0 ? `Select ${what} to ${verb}: press ${(slot + 1) % 10}.` : `Put ${what} on your hotbar to ${verb} (Bag > Hotbar).`); }
 // a new tool goes into the first empty slot, if there is one
-function autoSlot(v) { if (G.bar.includes(v)) return; const e = G.bar.indexOf(null); if (e >= 0) G.bar[e] = v; }
+function autoSlot(v) {
+  if (G.bar.includes(v)) return;
+  const e = G.bar.indexOf(null);
+  if (e >= 0) G.bar[e] = v; else setTimeout(() => toast(`Your hotbar is full. Add the ${toolName(v)} from Bag > Hotbar.`, 4500), 2800); // after the item's banner
+  if (typeof hotbar === 'function' && running) hotbar(); uiDirty(true);
+}
 function selectSlot(i) {
   G.active = i; const v = G.bar[i];
   if (v && v.startsWith('wand:')) G.wand = v.slice(5);
@@ -451,13 +468,21 @@ function worldTick(dt) {
     const p = shots[i];
     if (p.homing && !p.foe) { const g = foes.filter(f => f.dying === undefined && !(p.hit && p.hit.includes(f))).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (g && Math.hypot(g.x - p.x, g.y - p.y) < 120) { const sp = Math.hypot(p.vx, p.vy), want = Math.atan2(g.y - 8 - p.y, g.x - p.x), cur = Math.atan2(p.vy, p.vx); let da = want - cur; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; const na = cur + Math.max(-5 * dt, Math.min(5 * dt, da)); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp; } }
     p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt;
-    if (p.t > p.life) { shots.splice(i, 1); continue; }
+    if (p.t > p.life) { if (!p.foe) boltEnd(p); shots.splice(i, 1); continue; }
     if (p.foe) { if (Math.hypot(p.x - G.p.x, p.y - (G.p.y - 10)) < 8) { hurtPlayer(p.dmg, p.x, p.y); shots.splice(i, 1); } }
     else {
       const f = foes.find(f => f.dying === undefined && !(p.hit && p.hit.includes(f)) && Math.hypot(p.x - f.x, p.y - (f.y - 8)) < 9 + f.r * (f.scale || 1));
-      if (!f) continue;
-      if (p.splash) { ring(p.x, p.y, '#ff7a2e', p.splash); for (let j = 0; j < 10; j++) puff(p.x, p.y, j % 2 ? '#ff7a2e' : '#ffd23f', 50, .4, 2); for (const g of foes.filter(g => g.dying === undefined && Math.hypot(g.x - p.x, g.y - 8 - p.y) < p.splash)) hitFoe(g, p.dmg, p.x - p.vx, p.y - p.vy); }
+      if (!f) { // no enemy here: a bolt that reaches a tree or rock chips at it
+        const tx = Math.floor(p.x / T), ty = Math.floor((p.y + 4) / T), k = ty * WT + tx;
+        if (p.mine && !G.dg && p.t > .05 && inWorld(tx, ty) && G.res[k] && !(p.rhit && p.rhit.includes(k))) {
+          wandHitRes(k, p.dmg);
+          if (p.pierce) (p.rhit = p.rhit || []).push(k); else { boltAfter(p, null, p.x, p.y); boltEnd(p); shots.splice(i, 1); }
+        }
+        continue;
+      }
+      if (p.splash) { boltEnd(p); p.splash = 0; p.burstR = 0; } // fireballs explode: enemies and trees/rocks in the blast all take damage
       else hitFoe(f, p.dmg, p.x - p.vx, p.y - p.vy, p.knock ? 2.6 : 1);
+      boltAfter(p, f, p.x, p.y);
       if (p.slow) f.slowT = p.slow;
       if (p.bounce > 0) { // sugar candy hops on to the next enemy
         p.hit.push(f); p.bounce--;
@@ -539,6 +564,7 @@ function drawFoe(f) {
 }
 function drawShots() {
   for (const p of shots) {
+    if (p.arrow) { drawArrowShot(p); continue; }
     const x = Math.round(p.x), y = Math.round(p.y);
     ctx.fillStyle = p.foe ? '#2a1a3e' : '#1d1424'; ctx.fillRect(x - 2, y - 2, 5, 5);
     ctx.fillStyle = p.foe ? p.col || '#e07bff' : p.col || '#c8f0ff'; ctx.fillRect(x - 1, y - 1, 3, 3);

@@ -387,8 +387,10 @@ const Art = (() => {
       });
     }
 
-    s = mk(14, 16); // sprinkler
-    s.r(6, 6, 2, 9, '#7f8296'); s.r(6, 6, 1, 9, '#d4d6e2'); s.ell(7, 15, 4, 1.5, '#5f6276'); s.r(3, 4, 8, 2, '#aeb3c2'); s.r(3, 4, 8, 1, '#eef0f6'); s.p(2, 5, '#4cc9e8'); s.p(11, 5, '#4cc9e8');
+    s = mk(16, 16); // sprinkler: a short brass pipe, a spinning head and two arcs of water
+    s.ell(8, 15, 5, 1.4, '#3f8a3a'); s.r(7, 9, 2, 6, '#c99a1a'); s.r(7, 9, 1, 6, '#ffd23f'); s.r(5, 13, 6, 2, '#8a6410');
+    s.r(4, 7, 8, 2, '#c99a1a'); s.r(4, 7, 8, 1, '#fff08a'); s.r(7, 5, 2, 2, '#8a6410');
+    for (const [x, y] of [[3, 6], [2, 4], [1, 3], [13, 6], [14, 4], [15, 3], [6, 3], [10, 3], [8, 1]]) s.p(x, y, '#4cc9e8'); s.p(2, 4, '#c8f0ff'); s.p(14, 4, '#c8f0ff');
     reg('sprinkler', s);
     s = mk(20, 28); // scarecrow
     s.r(9, 10, 2, 17, C.wood[1]); s.r(2, 12, 16, 2, C.wood[0]);
@@ -573,14 +575,38 @@ const Art = (() => {
     }
     // paths, automation, defence, altars, puzzles, chests
     s = mk(16, 16, 0); s.r(0, 2, 16, 12, '#a0673a'); for (let x = 0; x < 16; x += 4) { s.r(x, 2, 1, 12, '#7a4a28'); s.r(x + 1, 3, 2, 1, '#c4844d'); } s.r(0, 2, 16, 1, '#5c3520'); s.r(0, 13, 16, 1, '#5c3520'); spr.bridge = s.c;
-    const rod = (name, head, hi) => { const c = mk(12, 26); c.r(5, 8, 2, 17, '#7f8296'); c.r(5, 8, 1, 17, '#d4d6e2'); c.ell(6, 25, 4, 1.4, '#4a4d5e'); c.poly([[2, 2], [10, 2], [6, 9]], head); c.poly([[2, 2], [6, 2], [6, 9]], hi); c.disc(6, 2, 2, hi); reg(name, c); };
-    rod('rodStone', '#7f8296', '#d4d6e2'); rod('rodIron', '#aeb3c2', '#ffffff'); rod('rodVoid', '#6a3ac0', '#dcc2ff');
+    // auto-miners, each its own machine: a stone hammer post, an iron drill rig, a floating void crystal
+    { const c = mk(16, 24); // Stone Miner: a stacked-stone post with a swinging stone hammer
+      c.r(4, 16, 8, 7, '#6e6a7c'); c.r(4, 16, 8, 1, '#8a8698'); c.r(5, 19, 2, 1, '#5a5468'); c.r(9, 21, 2, 1, '#5a5468');
+      c.r(6, 6, 4, 10, '#7a4a28'); c.r(6, 6, 1, 10, '#a0673a'); c.r(5, 9, 6, 1, '#5c3520');
+      c.r(1, 1, 14, 6, '#7f8296'); c.r(1, 1, 14, 1, '#d4d6e2'); c.r(1, 6, 14, 1, '#5c5f70'); c.r(2, 3, 2, 2, '#a9abbd'); c.r(12, 3, 2, 2, '#5c5f70');
+      c.ell(8, 23, 6, 1.4, '#4a4458'); reg('rodStone', c); }
+    { const c = mk(18, 26); // Iron Miner: a tripod rig with a spiral drill bit and a little engine
+      c.line(2, 25, 8, 6, '#5c5f70'); c.line(16, 25, 10, 6, '#5c5f70'); c.line(9, 25, 9, 8, '#7f8296');
+      c.r(5, 3, 8, 6, '#aeb3c2'); c.r(5, 3, 8, 1, '#ffffff'); c.r(6, 5, 2, 2, '#e8455a'); c.r(10, 5, 2, 1, '#7bdc69');
+      c.r(11, 1, 2, 3, '#5c5f70'); c.poly([[7, 14], [11, 14], [9, 22]], '#9aa0b3'); for (let y = 15; y < 21; y += 2) c.line(7 + (y - 14) * .25, y, 11 - (y - 14) * .25, y + 1, '#5c5f70');
+      c.r(8, 9, 2, 5, '#d4d6e2'); c.ell(9, 25, 7, 1.2, '#4a4d5e'); reg('rodIron', c); }
+    { const c = mk(16, 26); // Void Miner: an obsidian plinth with a floating void crystal and orbiting shards
+      c.poly([[3, 25], [4, 18], [12, 18], [13, 25]], '#2a1a3e'); c.r(4, 18, 8, 1, '#4a2a80'); c.p(8, 21, '#b884ff');
+      c.poly([[8, 2], [12, 8], [8, 15], [4, 8]], '#6a3ac0'); c.poly([[8, 2], [8, 15], [4, 8]], '#8a5cf6'); c.line(8, 4, 8, 12, '#dcc2ff'); c.p(6, 7, '#ffffff');
+      c.r(1, 6, 2, 2, '#b884ff'); c.r(13, 10, 2, 2, '#b884ff'); c.p(12, 3, '#dcc2ff'); reg('rodVoid', c); }
     s = mk(34, 30); s.r(3, 12, 28, 16, '#4a4d5e'); s.r(3, 12, 28, 2, '#7f8296'); s.r(6, 16, 22, 8, '#1a2a3a');
     s.r(9, 18, 4, 4, '#4fb0ea'); s.poly([[17, 22], [21, 17], [25, 22]], '#ffd23f'); s.disc(14, 6, 3, '#ff7ab8'); s.r(20, 3, 6, 6, '#b884ff'); reg('lab', s);
-    s = mk(14, 24); s.r(5, 10, 4, 13, '#4a4d5e'); s.r(5, 10, 2, 13, '#7f8296'); s.ell(7, 23, 5, 1.6, '#4a4d5e'); s.disc(7, 6, 5, '#2f3140'); s.disc(7, 6, 3.4, '#c8f0ff'); s.disc(6.4, 5.4, 1.6, '#ffffff'); reg('sentry', s);
+    s = mk(18, 22); // sentry: a stone turret with a crystal lens and a little barrel
+    s.poly([[2, 21], [4, 13], [14, 13], [16, 21]], '#5a5468'); s.poly([[2, 21], [4, 13], [9, 13], [9, 21]], '#6e687c'); s.r(4, 13, 10, 1, '#8a8698'); s.r(6, 17, 6, 1, '#4a4458');
+    s.ell(9, 9, 6, 5, '#3e3a4c'); s.ell(8.4, 8.4, 4.4, 3.6, '#4f4a5e'); s.r(13, 7, 5, 3, '#2f3140'); s.r(13, 7, 5, 1, '#5c5f70');
+    s.disc(8, 9, 2.6, '#4fb0ea'); s.disc(8, 9, 1.6, '#c8f0ff'); s.p(7, 8, '#ffffff'); s.r(8, 2, 2, 3, '#ffd23f'); reg('sentry', s);
     s = mk(14, 22); s.poly([[2, 21], [3, 4], [7, 1], [11, 4], [12, 21]], '#4a4458'); s.poly([[3, 21], [3, 4], [7, 1], [7, 21]], '#5e586e'); s.poly([[7, 7], [9, 11], [7, 15], [5, 11]], '#b884ff'); s.p(6, 10, '#ffffff'); reg('ward', s);
     const altar = (name, top, glow) => { const c = mk(34, 28); c.r(2, 16, 30, 10, '#4a4458'); c.r(2, 16, 30, 2, '#6a6478'); c.r(6, 10, 22, 7, '#5a5468'); c.r(6, 10, 22, 1, '#7a7488'); c.ell(17, 8, 7, 4, top); c.ell(16, 7, 4, 2, glow); reg(name, c); };
-    altar('gooAltar', '#3f9a50', '#9eff8f'); altar('shadowAltar', '#2a1a3e', '#b884ff');
+    { const c = mk(34, 28); // Goo Altar: a mossy stone slab drowning in slime, with a bubbling pool on top
+      c.r(2, 17, 30, 9, '#4a5a48'); c.r(2, 17, 30, 2, '#6a7a64'); c.r(5, 11, 24, 7, '#5a6a58'); c.r(5, 11, 24, 1, '#7a8a74');
+      for (const [x, h] of [[6, 7], [11, 4], [17, 9], [23, 5], [28, 6]]) { c.r(x, 15, 3, h, '#3f9a50'); c.r(x, 15, 1, h, '#5fd06a'); c.disc(x + 1.5, 15 + h, 1.6, '#3f9a50'); }
+      c.ell(17, 9, 10, 4, '#3f9a50'); c.ell(17, 8, 8, 2.6, '#7bdc69'); c.disc(13, 7, 1.4, '#c8ffbc'); c.disc(20, 6, 1, '#c8ffbc'); c.disc(22, 8, 1.6, '#9eff8f'); reg('gooAltar', c); }
+    { const c = mk(34, 32); // Shadow Altar: black spires around a floating purple eye
+      c.r(2, 22, 30, 8, '#2a1a3e'); c.r(2, 22, 30, 1, '#4a2a80'); c.r(6, 18, 22, 5, '#1d1430'); c.r(6, 18, 22, 1, '#3a2a55');
+      for (const [x, h] of [[4, 14], [9, 20], [25, 20], [30, 14]]) c.poly([[x - 2, 22], [x, 22 - h], [x + 2, 22]], '#1d1430');
+      c.poly([[7, 22], [9, 2], [11, 22]], '#2a1a3e'); c.poly([[23, 22], [25, 2], [27, 22]], '#2a1a3e');
+      c.ell(17, 10, 6, 4, '#b884ff'); c.ell(17, 10, 4.4, 2.8, '#ffffff'); c.disc(17, 10, 2, '#4a1a80'); c.p(16, 9, '#ffffff'); reg('shadowAltar', c); }
     for (const [n, on] of [['rune', 0], ['runeOn', 1]]) { const c = mk(14, 20); c.poly([[2, 19], [3, 3], [7, 0], [11, 3], [12, 19]], '#5a5468'); c.poly([[3, 19], [3, 3], [7, 0], [7, 19]], '#6e687c'); c.r(5, 6, 4, 1, on ? '#9eff8f' : '#2a2433'); c.r(6, 7, 2, 6, on ? '#9eff8f' : '#2a2433'); c.r(5, 12, 4, 1, on ? '#9eff8f' : '#2a2433'); reg(n, c); }
     s = mk(14, 18); s.poly([[2, 5], [12, 5], [10, 11], [4, 11]], '#7a4a28'); s.r(2, 5, 10, 2, '#a0673a'); s.r(6, 11, 2, 6, '#4a4d5e'); s.ell(7, 17, 4, 1.2, '#4a4d5e'); reg('brazier', s);
     for (const [n, open] of [['chest', 0], ['chestOpen', 1]]) {
@@ -691,7 +717,7 @@ const Art = (() => {
       a.line(3, 6, 1, 10, '#2a2433'); a.r(0, 10, 2, 2, '#2a2433');
       a.ell(9.5, 8, 7.4, 4.4, '#ffffff'); a.ell(9.5, 10, 6.4, 2.2, '#e6e1ee');
       a.ell(6, 6.6, 2.4, 1.8, '#2a2433'); a.ell(12, 6, 1.6, 1.2, '#2a2433'); a.ell(9.6, 10, 1.6, 1, '#2a2433'); a.r(8, 12, 3, 1, '#ffb3c6');
-      a.ell(16.4, 5, 2.8, 3, '#ffffff'); a.ell(17.4, 7.2, 2.4, 1.6, '#ffb3c6'); a.p(16, 7, '#c25a76'); a.p(18, 7, '#c25a76'); a.p(17, 4, '#14101a');
+      a.ell(16.4, 5, 2.8, 3, '#ffffff'); a.ell(17.4, 7.2, 2.4, 1.6, '#ffb3c6'); a.p(16, 7, '#c25a76'); a.p(18, 7, '#c25a76'); a.p(16, 4, '#14101a'); a.p(18, 4, '#14101a');
       a.r(14, 1, 1, 2, '#f0e6d2'); a.r(18, 1, 1, 2, '#f0e6d2'); a.r(12, 3, 2, 1, '#ffffff'); a.p(12, 3, '#e6e1ee');
     });
     const sheep = (bare) => (a, f) => { for (const [x, d] of [[6, 0], [9, 1], [12, 0], [15, 1]]) a.r(x, 11, 1, 4 - (d === f ? 1 : 0), '#2a2433'); if (bare) a.ell(11, 9, 6, 3.6, '#f5d6c0'); else { for (const [x, y] of [[6, 8], [9, 6], [12, 6], [15, 8], [8, 10], [13, 10], [10, 9]]) a.disc(x, y, 3, '#f0e6d2'); a.disc(9, 6, 1.4, '#ffffff'); } a.ell(17, 6, 2.4, 2.8, '#2a2433'); a.p(18, 5, '#ffffff'); };
@@ -859,6 +885,15 @@ const Art = (() => {
     I('jarBeetle', c => jar(c, c => { c.ell(7, 9, 2.4, 1.8, '#2f6ea6'); c.p(7, 8, '#4fb0ea'); c.p(7, 11, K); }));
     I('jarFirefly', c => jar(c, c => { c.disc(7, 8, 2.4, '#e8ffb0'); c.disc(7, 8, 1.2, '#ffffff'); c.p(5, 6, '#d2ff8c'); c.p(9, 10, '#d2ff8c'); }));
     I('meat', c => { c.ell(7, 8, 5, 3.6, '#e05a6a'); c.ell(6.4, 7.4, 3.6, 2.4, '#ff8a96'); c.r(10, 4, 3, 2, '#f0e6d2'); c.disc(12, 4, 1.2, '#f0e6d2'); c.p(5, 7, '#ffffff'); });
+    I('lureFeed', c => { c.poly([[3, 6], [11, 6], [12, 13], [2, 13]], '#c4a46a'); c.poly([[3, 6], [7, 6], [7, 13], [2, 13]], '#d8bc84'); c.r(4, 4, 6, 2, '#a07a3a'); c.r(5, 2, 4, 2, '#ffd23f'); c.p(6, 1, '#fff08a'); c.p(8, 2, '#e8c050'); c.r(6, 9, 3, 2, '#8a6a30'); });
+    I('lureSweet', c => { c.ell(7, 9, 5, 4.4, '#ff9ad8'); c.ell(6.4, 8.4, 3.6, 3, '#ffc8ec'); c.r(4, 3, 6, 2, '#c97ab0'); c.r(5, 2, 4, 1, '#ffd23f'); c.p(5, 7, '#ffffff'); c.r(9, 4, 1, 3, '#ffd23f'); c.p(10, 7, '#ffd23f'); });
+    I('lureStink', c => { c.ell(7, 9, 5.4, 4, '#6a7a3a'); c.ell(6.4, 8.4, 4, 2.8, '#8a9a4a'); c.r(5, 4, 4, 2, '#4a5a28'); c.p(6, 3, '#4a5a28'); for (const [x, y] of [[2, 3], [11, 2], [12, 5]]) c.p(x, y, '#120b18'); c.line(3, 1, 4, 4, '#9eff8f'); c.line(10, 0, 9, 3, '#9eff8f'); });
+    I('rawChicken', c => { c.ell(6.6, 8, 5, 4, '#f2b8a0'); c.ell(6, 7.4, 3.6, 2.6, '#ffd8c8'); c.r(10, 4, 3, 2, '#f0e6d2'); c.disc(12.4, 3.6, 1.3, '#f0e6d2'); c.p(4, 7, '#ffffff'); });
+    I('wings', c => { for (const [x, y] of [[4, 8], [9, 6]]) { c.ell(x, y, 3.4, 2.4, '#a0562e'); c.ell(x - .4, y - .4, 2.4, 1.6, '#d8743a'); c.r(x + 2, y - 3, 2, 2, '#f0e6d2'); } c.p(3, 7, '#ffb347'); c.p(8, 5, '#ffb347'); });
+    I('nuggets', c => { for (const [x, y] of [[4, 9], [9, 9], [6.5, 5]]) { c.ell(x, y, 2.8, 2.2, '#c98a12'); c.ell(x - .3, y - .4, 2, 1.4, '#ffd23f'); c.p(x - 1, y - 1, '#fff08a'); } });
+    I('pumpkinFries', c => { c.poly([[3, 7], [11, 7], [10, 13], [4, 13]], '#e8455a'); c.r(4, 8, 6, 1, '#ff7a8c'); for (const [x, h] of [[4, 5], [6, 6], [8, 4], [10, 5]]) c.r(x, 7 - h, 1, h, '#ff9a3a'); for (const x of [5, 7, 9]) c.r(x, 2, 1, 5, '#ffb347'); });
+    I('crispyShrooms', c => { for (const [x, y] of [[4, 8], [9, 9], [7, 5]]) { c.ell(x, y, 2.8, 2, '#b8782a'); c.ell(x, y - .5, 2, 1.2, '#e0a84a'); c.r(x - .5, y + 1, 1, 2, '#f0e6d2'); } });
+    I('cheeseSticks', c => { for (const [x, y] of [[2, 4], [4, 7], [6, 10]]) { c.r(x, y, 8, 3, '#b8782a'); c.r(x, y, 8, 1, '#e0a84a'); c.r(x + 7, y, 2, 3, '#ffd23f'); c.p(x + 8, y + 1, '#fff08a'); } });
     I('steak', c => { c.ell(7, 8, 5.4, 3.8, '#7a3a1e'); c.ell(6.8, 7.6, 4.2, 2.8, '#a0562e'); c.line(4, 7, 9, 9, '#5c2a14'); c.line(5, 9, 10, 7, '#5c2a14'); c.p(5, 6, '#d88a54'); });
     I('drill', c => { c.r(1, 5, 6, 5, '#e0a800'); c.r(1, 5, 6, 1, '#ffd23f'); c.r(2, 9, 3, 4, '#5e6074'); c.poly([[7, 5], [13, 7.5], [7, 10]], '#c3c7d6'); c.line(8, 6, 10, 9, '#7f8296'); c.line(10, 6, 12, 8, '#7f8296'); c.p(3, 7, '#14101a'); });
     // bed (1x2, headboard at the top)
@@ -896,6 +931,25 @@ const Art = (() => {
     s.r(5, 5, 10, 8, '#3e3a4c'); s.r(6, 6, 8, 6, '#fff3b0'); s.r(9, 6, 2, 6, '#ffd23f'); s.p(6, 6, '#ffffff');
     s.poly([[4, 5], [10, 0], [16, 5]], '#c22f45'); s.poly([[4, 5], [10, 0], [10, 5]], '#e8455a'); s.p(10, 0, '#ffd23f');
     reg('lighthouse', s);
+    s = mk(34, 38); // a traveller's shop: a little storefront with a striped awning and a hanging sign
+    s.r(2, 14, 30, 24, '#e8dcc4'); s.r(2, 14, 30, 2, '#d0c4ac'); for (let y = 18; y < 38; y += 4) s.r(2, y, 30, 1, '#ddd0b8');
+    s.poly([[0, 15], [4, 4], [30, 4], [34, 15]], '#5c3820'); s.r(4, 3, 26, 2, '#7a4a28');
+    for (let i = 0; i < 6; i++) s.poly([[1 + i * 5.5, 22], [3 + i * 5.5, 15], [8.5 + i * 5.5, 15], [6.5 + i * 5.5, 22]], i % 2 ? '#fefefe' : '#e8455a');
+    s.r(1, 15, 32, 1, '#5c3820'); for (let i = 0; i < 6; i++) s.disc(3.8 + i * 5.5, 22, 2.2, i % 2 ? '#fefefe' : '#e8455a');
+    s.r(4, 25, 13, 9, '#7a4a28'); s.r(5, 26, 11, 7, '#8fe6fb'); s.r(5, 26, 11, 1, '#ffffff'); s.r(10, 26, 1, 7, '#7a4a28'); s.r(5, 29, 11, 1, '#7a4a28');
+    s.r(20, 24, 9, 14, '#6b4129'); s.r(21, 25, 7, 13, '#8a5a3c'); s.p(26, 31, '#ffd23f'); s.r(19, 37, 11, 1, '#5c3820');
+    s.r(11, 0, 12, 7, '#7a4a28'); s.r(12, 1, 10, 5, '#c9a070'); s.r(13, 0, 1, 1, '#5c3820'); s.r(20, 0, 1, 1, '#5c3820');
+    reg('shop', s);
+    s = mk(34, 30); // notice board: a little roofed corkboard on two posts, covered in pinned notes
+    s.r(4, 12, 3, 18, '#6b4129'); s.r(27, 12, 3, 18, '#6b4129'); s.poly([[1, 9], [17, 1], [33, 9]], '#c22f45'); s.poly([[1, 9], [17, 1], [17, 9]], '#e8455a'); s.r(1, 9, 32, 2, '#7a4a28');
+    s.r(3, 11, 28, 13, '#7a4a28'); s.r(4, 12, 26, 11, '#c4844d'); for (const [x, y] of [[6, 13], [12, 15], [19, 13], [25, 14], [9, 18], [22, 18]]) { s.r(x, y, 5, 4, ['#f4eefc', '#fff08a', '#c8f0ff', '#ffc8ec'][(x + y) % 4]); s.p(x + 2, y, '#e8455a'); s.r(x + 1, y + 2, 3, 1, '#9a8aa8'); }
+    reg('notice', s);
+    s = mk(18, 22); // air fryer: a rounded black box, a basket drawer with a handle, a dial and a little screen
+    s.r(2, 3, 14, 18, '#2a2438'); s.r(1, 5, 16, 14, '#2a2438'); s.r(3, 2, 12, 2, '#3e3a4c'); s.r(3, 4, 12, 1, '#4f4a5e');
+    s.r(4, 6, 10, 4, '#14101a'); s.r(5, 7, 4, 2, '#7fe8ff'); s.p(11, 8, '#ff5a2e'); s.p(13, 8, '#7bdc69');
+    s.r(3, 11, 12, 8, '#3e3a4c'); s.r(3, 11, 12, 1, '#5c566e'); s.r(6, 13, 6, 2, '#14101a'); s.r(7, 13, 4, 1, '#9aa0b3'); s.r(4, 18, 10, 1, '#14101a');
+    s.r(2, 21, 3, 1, '#14101a'); s.r(13, 21, 3, 1, '#14101a');
+    reg('airFryer', s);
     s = mk(32, 34); // power plant
     s.r(23, 1, 6, 16, '#8a8fa3'); s.r(23, 1, 6, 1, '#a9abbd'); s.r(23, 5, 6, 2, '#e8455a'); s.r(27, 2, 2, 15, '#6b6f80');
     s.r(2, 13, 28, 21, '#6b6f80'); s.r(2, 13, 28, 2, '#8a8fa3'); for (let y = 17; y < 34; y += 4) for (let x = 2 + (y % 8 ? 0 : 3); x < 30; x += 6) s.r(x, y, 5, 1, '#5c5f70');
@@ -903,16 +957,102 @@ const Art = (() => {
     s.r(20, 19, 7, 4, '#2a2438'); s.r(21, 20, 5, 2, '#7fe8ff'); s.r(14, 26, 6, 8, '#3e3a4c'); s.r(15, 27, 4, 7, '#4f4a5e');
     s.r(3, 9, 2, 4, '#9aa0b3'); s.r(7, 9, 2, 4, '#9aa0b3'); s.r(2, 8, 8, 1, '#c9ccd8');
     reg('powerplant', s);
+    // shields: a heater shape with a rim, a face colour and a boss in the middle
+    const SH = { wood: ['#8a5a3c', '#c4844d', '#ffd23f', '#5c3820'], iron: ['#7f8296', '#c9ccd8', '#ffffff', '#5c5f70'], gold: ['#c99a1a', '#ffd23f', '#fff08a', '#8a6410'], crystal: ['#4fb0ea', '#8fe6fb', '#ffffff', '#2f6ea6'], void: ['#4a2a80', '#8a5cf6', '#e8d9ff', '#2a1a50'] };
+    for (const [k, [rim, face, boss, dark]] of Object.entries(SH)) I('shield_' + k, c => {
+      c.poly([[2, 1], [12, 1], [12, 7], [7, 13], [2, 7]], rim);
+      c.poly([[3, 2], [11, 2], [11, 7], [7, 11.5], [3, 7]], face);
+      c.poly([[7, 2], [11, 2], [11, 7], [7, 11.5]], dark); c.poly([[7, 2], [11, 2], [11, 7], [7, 11.5]], face); c.line(7, 2, 7, 11, dark);
+      if (k === 'wood') { c.line(5, 2, 5, 9, dark); c.line(9, 2, 9, 9, dark); }
+      c.r(6, 5, 3, 3, boss); c.p(6, 5, '#ffffff'); c.p(3, 2, '#ffffff');
+    });
+    I('beeVeil', c => { c.ell(7, 5, 6, 2.2, '#e8d9b0'); c.ell(7, 4.4, 4, 2.4, '#f4ead0'); c.r(2, 6, 11, 6, '#ffffff'); for (let y = 7; y < 12; y += 2) c.r(2, y, 11, 1, '#d8d8e6'); for (let x = 3; x < 13; x += 2) c.r(x, 6, 1, 6, '#e8e8f2'); c.r(5, 9, 5, 1, '#ffd23f'); c.p(10, 3, '#ffd23f'); });
     I('shovel', c => { c.line(3, 2, 8, 7, '#7a4a28'); c.line(4, 2, 9, 7, '#a0673a'); c.r(2, 1, 3, 1, '#7a4a28'); c.poly([[8, 6], [12, 9], [11, 13], [7, 12], [6, 8]], '#9aa0b3'); c.poly([[8, 6], [12, 9], [9, 10]], '#dde2ec'); });
     I('fossil', c => { c.ell(7, 7.5, 5.6, 5, '#c9b08a'); c.ell(6.6, 7, 4.6, 4, '#e0caa0'); for (let a = 0; a < 6.3; a += .7) c.p(Math.round(7 + Math.cos(a) * (1 + a * .45)), Math.round(7 + Math.sin(a) * (1 + a * .45)), '#7a6a4a'); });
     I('magma', c => { c.ell(7, 8, 5, 4.4, '#7a1a0a'); c.ell(6.6, 7.4, 4, 3.4, '#e8451a'); c.disc(6, 6.4, 1.6, '#ffb347'); c.p(5, 6, '#fff08a'); c.p(9, 9, '#ffb347'); });
   }
 
+  // ---------------- found structures look different in every land ----------------
+  // each puzzle piece is redrawn in the land's own material, with a touch of that land (snow, sand, moss, lava...)
+  const MATS = {
+    grass: ['#3e4a3a', '#5a6a52', '#7a8a6e', '#a4b494'], desert: ['#7a5a34', '#a07a48', '#c89c64', '#ecd2a0'], winter: ['#3e5a7a', '#6a9ac0', '#9ac8e8', '#dcf2ff'],
+    gloom: ['#241e2e', '#3a3046', '#54465e', '#766884'], volcano: ['#1d1418', '#35262a', '#4e322e', '#6e4436'], jungle: ['#34442a', '#52623a', '#72824a', '#9aa66a'],
+    space: ['#363e52', '#58627a', '#8690a8', '#c4ccdc'], void: ['#1a1230', '#2c1d48', '#46297a', '#6a4ab0'], candy: ['#b86a9e', '#e08ac4', '#ffb4e0', '#ffe4f4'],
+  };
+  const hex3 = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  function landSkin(src, b) {
+    const pad = 3, w = src.width, h = src.height + pad, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(src, 0, pad);
+    const im = x.getImageData(0, 0, w, h), d = im.data, ramp = MATS[b].map(hex3), out = hex3(OUT), top = new Array(w).fill(-1), bot = new Array(w).fill(-1);
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) {
+      const i = (yy * w + xx) * 4; if (d[i + 3] < 20) continue;
+      if (top[xx] < 0) top[xx] = yy; bot[xx] = yy;
+      const r = d[i], g = d[i + 1], bl = d[i + 2], mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
+      if (Math.abs(r - out[0]) + Math.abs(g - out[1]) + Math.abs(bl - out[2]) < 30) continue; // keep the outline
+      if (mx - mn > 46) continue;                                                             // keep coloured bits (glows, gems, wood)
+      const L = (r * .3 + g * .59 + bl * .11) / 255, k = Math.min(3, Math.floor(L * 4.2)), col = ramp[k];
+      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2];
+    }
+    x.putImageData(im, 0, 0);
+    const P = (px, py, col) => { if (px >= 0 && px < w && py >= 0 && py < h) { x.fillStyle = col; x.fillRect(px, py, 1, 1); } };
+    for (let xx = 1; xx < w - 1; xx++) {
+      const t = top[xx], bt = bot[xx]; if (t < 0) continue; const n = (xx * 7919) % 11;
+      if (b === 'winter') { P(xx, t, '#ffffff'); P(xx, t - 1, '#f4faff'); if (n < 3) P(xx, t + 1, '#ffffff'); if (n === 5) { P(xx, t + 2, '#c8f0ff'); P(xx, t + 3, '#c8f0ff'); } }
+      if (b === 'grass' && n < 6) { P(xx, t, '#5fae4a'); if (n < 2) P(xx, t + 1, '#3f8a3a'); }
+      if (b === 'jungle' && n < 3) for (let k = 0; k < 2 + n * 2; k++) P(xx, t + k, k % 2 ? '#3f8a3a' : '#5fae4a');
+      if (b === 'gloom' && n < 2) { P(xx, t, '#5a8a4a'); if (n === 0) P(xx, t + 3, '#9eff8f'); }
+      if (b === 'desert' && bt > 0) { P(xx, bt, '#ecd2a0'); if (n < 5) P(xx, bt - 1, '#e0c088'); }
+      if (b === 'volcano' && n === 3) { P(xx, t + 3, '#ff7a2e'); P(xx, t + 4, '#ffd23f'); P(xx + 1, t + 5, '#ff7a2e'); }
+      if (b === 'space' && n === 4) P(xx, t + 2, '#7fe8ff');
+      if (b === 'void' && n === 2) { P(xx, t - 1, '#dcc2ff'); P(xx, t + 4, '#b884ff'); }
+      if (b === 'candy' && n < 4) P(xx, t + 1 + (n % 3), ['#7fe8ff', '#ffd23f', '#7bdc69', '#ffffff'][n]);
+    }
+    return c;
+  }
+  // dungeon gates: a different doorway for each land
+  function gates() {
+    const G_ = (b, fn) => { const s = mk(34, 34); fn(s); reg('dungeon_' + b, s); };
+    const steps = (s, x, y, w, col) => { for (let i = 0; i < 4; i++) s.r(x + i, y - i * 4, w - i * 2, 2, col); };
+    G_('grass', s => { // a mossy stone arch with ivy
+      s.r(3, 10, 7, 24, '#5a6a52'); s.r(24, 10, 7, 24, '#5a6a52'); s.ell(17, 11, 14, 8, '#6a7a62'); s.ell(17, 13, 8, 6, '#120b18'); s.r(9, 13, 16, 21, '#120b18'); steps(s, 10, 32, 14, '#2a2433');
+      for (const [x, y] of [[4, 12], [5, 18], [4, 24], [29, 14], [28, 22], [10, 5], [23, 4], [17, 3]]) { s.r(x, y, 2, 3, '#3f8a3a'); s.p(x + 1, y + 1, '#7bdc69'); } s.disc(17, 7, 1.6, '#b884ff'); });
+    G_('desert', s => { // a sandstone pyramid door with a sun disc
+      s.poly([[0, 34], [17, 2], [34, 34]], '#c89c64'); s.poly([[0, 34], [17, 2], [17, 34]], '#e0b87c'); for (const y of [12, 20, 28]) s.r(17 - (y - 2) * .5, y, (y - 2), 1, '#a07a48');
+      s.poly([[11, 34], [11, 20], [17, 15], [23, 20], [23, 34]], '#120b18'); s.disc(17, 10, 2.4, '#ffd23f'); s.p(17, 10, '#fff08a'); for (const x of [8, 26]) s.r(x, 22, 1, 6, '#7a5a34'); });
+    G_('winter', s => { // an ice cave mouth with icicles
+      s.ell(17, 22, 17, 13, '#9ac8e8'); s.ell(15, 20, 14, 11, '#c8e8f8'); s.ell(17, 25, 9, 9, '#120b18'); s.r(8, 25, 18, 9, '#120b18');
+      for (const x of [10, 13, 16, 19, 22, 25]) s.poly([[x, 16], [x + 2, 16], [x + 1, 20 + (x % 3)]], '#ffffff'); s.r(2, 9, 30, 2, '#ffffff'); s.disc(17, 14, 1.4, '#b884ff'); });
+    G_('gloom', s => { // a doorway in a twisted dead tree
+      s.poly([[4, 34], [6, 12], [2, 2], [10, 8], [17, 0], [24, 8], [32, 2], [28, 12], [30, 34]], '#3a3046'); s.poly([[4, 34], [6, 12], [2, 2], [10, 8], [17, 0], [17, 34]], '#4a3e58');
+      s.ell(17, 22, 7, 10, '#120b18'); s.r(10, 22, 14, 12, '#120b18'); for (const [x, y] of [[7, 26], [27, 20], [9, 16]]) { s.p(x, y, '#9eff8f'); s.p(x + 1, y, '#5a8a4a'); } s.disc(14, 18, .8, '#ffd23f'); s.disc(20, 18, .8, '#ffd23f'); });
+    G_('volcano', s => { // an obsidian gate with horns and lava light
+      s.r(4, 8, 26, 26, '#2a1d20'); s.r(4, 8, 26, 2, '#4e322e'); s.poly([[4, 10], [0, 0], [8, 8]], '#1d1418'); s.poly([[30, 10], [34, 0], [26, 8]], '#1d1418');
+      s.r(10, 14, 14, 20, '#120b18'); s.r(11, 30, 12, 4, '#ff7a2e'); s.r(12, 31, 10, 2, '#ffd23f'); for (const [x, y] of [[6, 16], [7, 22], [27, 18], [26, 26]]) { s.p(x, y, '#ff7a2e'); s.p(x, y + 1, '#ffd23f'); } s.disc(17, 11, 1.8, '#ff5a2e'); });
+    G_('jungle', s => { // a stepped temple with a stone face
+      s.r(1, 26, 32, 8, '#52623a'); s.r(4, 18, 26, 9, '#62724a'); s.r(8, 10, 18, 9, '#72824a'); s.r(11, 4, 12, 7, '#82925a');
+      s.r(13, 6, 2, 2, '#120b18'); s.r(19, 6, 2, 2, '#120b18'); s.r(15, 9, 4, 1, '#120b18'); s.r(12, 22, 10, 12, '#120b18'); for (const x of [2, 31]) for (let y = 20; y < 34; y += 3) s.p(x, y, '#3f8a3a'); s.r(5, 18, 2, 8, '#3f8a3a'); s.r(27, 10, 2, 9, '#3f8a3a'); });
+    G_('space', s => { // a round metal hatch with blinking lights
+      s.ell(17, 20, 15, 13, '#58627a'); s.ell(16, 19, 13, 11, '#8690a8'); s.ell(17, 21, 9, 9, '#363e52'); s.ell(17, 21, 7, 7, '#120b18');
+      for (let a = 0; a < 6.28; a += .785) s.p(Math.round(17 + Math.cos(a) * 12), Math.round(20 + Math.sin(a) * 10), '#7fe8ff'); s.r(15, 6, 4, 3, '#c4ccdc'); s.p(16, 7, '#ff5a2e'); s.r(2, 31, 30, 3, '#363e52'); });
+    G_('void', s => { // a cracked frame around a swirling rift
+      s.poly([[6, 34], [4, 6], [17, 1], [30, 6], [28, 34]], '#2c1d48'); s.poly([[9, 34], [8, 9], [17, 5], [26, 9], [25, 34]], '#120b18');
+      for (let r = 2; r < 9; r += 2) s.ell(17, 19, r, r * 1.4, r % 4 ? '#46297a' : '#6a4ab0'); s.disc(17, 19, 1.4, '#dcc2ff'); for (const [x, y] of [[3, 14], [31, 20], [6, 30], [29, 4]]) s.p(x, y, '#b884ff'); });
+    G_('candy', s => { // a gingerbread door with icing and gumdrops
+      s.r(3, 10, 28, 24, '#a0673a'); s.poly([[1, 12], [17, 0], [33, 12]], '#8a5a30'); for (let x = 2; x < 32; x += 3) s.r(x, 11, 2, 2 + (x % 2), '#ffffff');
+      s.ell(17, 22, 7, 6, '#120b18'); s.r(10, 22, 14, 12, '#120b18'); for (const [x, y, c] of [[6, 16, '#e8455a'], [27, 16, '#7bdc69'], [6, 26, '#4fb0ea'], [27, 26, '#ffd23f'], [17, 5, '#ff7ab8']]) s.disc(x, y, 1.6, c); });
+  }
+  function biomeVariants() {
+    gates();
+    const names = ['rune', 'runeOn', 'statue0', 'statue1', 'statue2', 'statue3', 'bell', 'bellOn', 'tablet', 'brazier', 'chest', 'chestOpen', 'puzzleSign'];
+    for (const n of names) if (spr[n]) for (const b of Object.keys(MATS)) spr[n + '_' + b] = landSkin(spr[n], b);
+  }
+
   function init() {
     const padded = fn => { PAD = 2; try { fn(); } finally { PAD = 0; } };
     groundTiles(); padded(resources); player(); picks(); padded(structures); items(); padded(structures2); items2(); padded(round3); padded(round5); padded(round6); padded(round10); padded(round12); frames();
+    padded(biomeVariants);
     for (const [k, c] of Object.entries(spr)) if (k.startsWith('i_')) urls[k.slice(2)] = c.toDataURL();
-    for (const k of ['furnace', 'forge', 'sewing', 'anvil', 'tree', 'rock', 'campfire', 'windmill', 'sprinkler', 'scarecrow', 'market', 'torch', 'lantern', 'flowerpot', 'bench', 'banner', 'amethystLamp', 'kiln', 'board', 'shrine', 'bridge', 'rodStone', 'rodIron', 'rodVoid', 'lab', 'sentry', 'ward', 'gooAltar', 'shadowAltar', 'rune', 'brazier', 'chest', 'feeder', 'churn', 'loom', 'kitchen', 'cauldron', 'scriptorium', 'fuser', 'heartAltar', 'lightningRod', 'hearth', 'starDish', 'canopy', 'observatory', 'witchHut', 'dungeon', 'tablet', 'bell', 'voidForge', 'junglehut', 'moonLab', 'candyKitchen', 'waystone', 'tikiTorch', 'starLamp', 'candyLamp', 'voidObelisk', 'riftPlate', 'totem0', 'planet0', 'gumball0', 'puzzleSign', 'bed', 'crate', 'vault', 'fireflyJar', 'butterflyJar', 'terrarium', 'tent', 'house', 'lighthouse', 'powerplant']) urls['s_' + k] = spr[k].toDataURL();
+    for (const k of ['furnace', 'forge', 'sewing', 'anvil', 'tree', 'rock', 'campfire', 'windmill', 'sprinkler', 'scarecrow', 'market', 'torch', 'lantern', 'flowerpot', 'bench', 'banner', 'amethystLamp', 'kiln', 'board', 'shrine', 'bridge', 'rodStone', 'rodIron', 'rodVoid', 'lab', 'sentry', 'ward', 'gooAltar', 'shadowAltar', 'rune', 'brazier', 'chest', 'feeder', 'churn', 'loom', 'kitchen', 'cauldron', 'scriptorium', 'fuser', 'heartAltar', 'lightningRod', 'hearth', 'starDish', 'canopy', 'observatory', 'witchHut', 'dungeon', 'tablet', 'bell', 'voidForge', 'junglehut', 'moonLab', 'candyKitchen', 'waystone', 'tikiTorch', 'starLamp', 'candyLamp', 'voidObelisk', 'riftPlate', 'totem0', 'planet0', 'gumball0', 'puzzleSign', 'bed', 'crate', 'vault', 'fireflyJar', 'butterflyJar', 'terrarium', 'tent', 'house', 'lighthouse', 'powerplant', 'airFryer', 'shop', 'notice']) urls['s_' + k] = spr[k].toDataURL();
     // composite icons for structures whose look is partly drawn live
     // base plus a part that is drawn live (flame, blades), laid out exactly like the game does
     const comp = (k, base, att, dy) => {

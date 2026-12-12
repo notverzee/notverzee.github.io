@@ -1,6 +1,6 @@
 // Twechon Isles — core: world, player, mining, drops, structures, farming, lands, quests, saving, update and render.
-const { ITEMS, RES, BIOMES, GW, GH, START, biomeAt, RECIPES, TOOLS, CATS, STRUCTS, CROPS, SHOP, SKILLS, QUESTS, ARTIFACTS, SHAPES, FAR, WALLETS, BAGS, SWORDS, ENEMIES, BOSSES, NPCS, SHRINE, BOUNTY, landPrice, xpToNext } = DATA;
-const T = 16, LS = 12, WT = GW * LS, HT = GH * LS, STACK = 99;
+const { ITEMS, RES, BIOMES, GW, GH, START, biomeAt, RECIPES, TOOLS, CATS, STRUCTS, CROPS, SHOP, SKILLS, QUESTS, ARTIFACTS, SHAPES, FAR, WALLETS, BAGS, SWORDS, SHIELDS, ENEMIES, BOSSES, NPCS, SHRINE, BOUNTY, landPrice, xpToNext } = DATA;
+const T = 16, LS = 12, WT = GW * LS, HT = GH * LS, STACK = Infinity; // bag stacks have no limit: one slot per kind of item
 // three save slots; slot 1 keeps the original key so older saves still load
 const SLOT_KEYS = ['twechon-isles-save-v1', 'twechon-isles-save-slot2', 'twechon-isles-save-slot3', ...[4, 5, 6, 7, 8, 9, 10].map(n => 'twechon-isles-save-slot' + n)];
 let slot = 0;
@@ -41,13 +41,14 @@ function fx(key) {
     for (const k in G.shapes) add(SHAPES[k]?.fx, shapeEff(G.shapes[k]));
     const o = G.orbs || {}; add({ hp: 2 * (o.hp || 0), energy: 10 * (o.en || 0), dmg: .25 * (o.dmg || 0) }); // a damage orb is worth a quarter of a point
     for (const b in G.buffs || {}) add(BUFFS[b]);
+    for (const e of enchFxs()) add(e); // enchantments on your gear
   }
   return fxCache[key] || 0;
 }
 const fxDirty = () => { fxCache = null; };
 const maxEnergy = () => 100 + fx('energy');
 const maxHP = () => Math.max(2, 6 + fx('hp') - 2 * (G.heartsGiven || 0)); // in half hearts
-const magnetR = () => 22 * (1 + fx('magnet')); // base reach is about a tile: magnets and pyramids really matter
+const magnetR = () => 22 * (1 + fx('magnet') + MAGNETS[G.magnet || 'none'].r); // base reach is about a tile: magnets and pyramids really matter
 const emberHot = () => !!fx('ember') && G.hp > 0 && G.hp <= maxHP() * .3; // the Ember Heart: burns hot when your hearts run low (30% or less)
 const emberDmg = () => emberHot() ? 3 : 0;
 const dmg = () => TOOLS[G.tool].dmg + fx('dmg') + emberDmg();
@@ -57,6 +58,8 @@ const resCap = () => 8 + fx('cap');
 const priceNow = () => Math.round(landPrice(G.bought) * Math.max(.5, 1 - fx('land')) / 5) * 5;
 const sellPrice = id => Math.max(1, Math.round((ITEMS[id].sell || 1) * (1 + fx('sell'))));
 const coinBonus = () => (G.wallet ? WALLETS[G.wallet - 1] / 100 : 0) + fx('coins');
+// how much likelier coins are to drop from breaking things and beating enemies (1 = the original chances)
+const COIN_LUCK = 1.3;
 // all coin income goes through here so the wallet and skills apply
 function gainCoins(n) {
   G.cfrac = (G.cfrac || 0) + n * (1 + coinBonus());
@@ -77,6 +80,10 @@ function newGame() {
 }
 // fills in anything missing — also upgrades round-1 saves
 function ensureState(g) {
+  moreEnsure(g); meadowEnsure(g); // unbought lands follow the newer, fairer map
+  gearEnsure(g); // shovels, bows and enchantments (and the old shovel item becoming a tool)
+  // older saves split big amounts into stacks of 99: merge them into one stack per item
+  if (Array.isArray(g.inv)) { const m = new Map(); for (const s of g.inv) { if (!s || !s.n) continue; if (m.has(s.id)) m.get(s.id).n += s.n; else m.set(s.id, { id: s.id, n: s.n }); } g.inv = [...m.values()]; }
   const st = g.stats || {};
   const builtWasCount = typeof st.built === 'number';
   g.stats = Object.assign({ mined: 0, crafted: 0, harvested: 0, sold: 0, rainTime: 0, nights: 0 }, st);
@@ -102,7 +109,8 @@ function ensureState(g) {
   g.lands.forEach((l, i) => { if (!l.o) l.b = biomeAt(i % GW, i / GW | 0); });
   for (const k of ['chests', 'puzzles', 'deaths', 'talked']) g.stats[k] = g.stats[k] || 0;
   g.stats.kills = g.stats.kills || {}; g.stats.bosses = g.stats.bosses || {};
-  g.sword = g.sword || 'none'; g.wallet = g.wallet || 0; g.shapes = g.shapes || {}; g.puz = g.puz || {};
+  if (Array.isArray(g.inv) && g.inv.some(s => s.id === 'beeVeil')) { g.inv = g.inv.filter(s => s.id !== 'beeVeil'); g.arts = g.arts || []; if (!g.arts.includes('beeVeil')) g.arts.push('beeVeil'); } // the veil used to be an item
+  g.sword = g.sword || 'none'; g.shield = SHIELDS[g.shield] ? g.shield : 'none'; g.wallet = g.wallet || 0; g.shapes = g.shapes || {}; g.puz = g.puz || {};
   g.pins = g.pins || []; for (const v of g.hot || []) if (v && v.startsWith('s:') && !g.pins.includes(v)) g.pins.push(v);
   g.hot = (g.hot || []).map(v => v && v.startsWith('s:') ? null : v).concat([null, null, null, null, null]).slice(0, 5);
   // round 9: one 10-slot hotbar you fill yourself (older saves keep their tools in 1-4 and pins in 6-0)
@@ -164,6 +172,10 @@ function load(i = slot) {
     const d = readSlot(i); if (!d) return null;
     const res = {}; for (const [k, t, hp, v] of d.res) if (RES[t]) res[k] = { t, hp, v, born: -9 };
     d.res = res; d.structs = (d.structs || []).filter(s => STRUCTS[s.k]);
+    // 'born' times are from the session the save was made in; the clock starts again at 0, so an old one could sit far in
+    // the 'future' and throw the build-bounce off the screen (the building was there but invisible). Clear them.
+    for (const s of d.structs) s.born = 0;
+    for (const l of d.lures || []) l.born = -9;
     ensureState(d); return d;
   } catch (e) { return null; }
 }
@@ -171,14 +183,30 @@ const hasSave = (i = slot) => !!readSlot(i);
 function deleteSlot(i) { try { localStorage.removeItem(keyOf(i)); } catch (e) { } }
 
 // ---------------- inventory ----------------
-const count = id => SBX() && ITEMS[id] ? Math.max(999, G.inv.reduce((a, s) => a + (s.id === id ? s.n : 0), 0)) : G.inv.reduce((a, s) => a + (s.id === id ? s.n : 0), 0);
-const canAdd = id => G.inv.some(s => s.id === id && s.n < STACK) || G.inv.length < G.slots;
+// what's in your bag, plus (unless turned off in Settings) what's in your Storage Crates and Vaults, so building and crafting can use it
+const bagCount = id => G.inv.reduce((a, s) => a + (s.id === id ? s.n : 0), 0);
+const useStore = () => SET.useStore !== false;
+const storedOf = id => { let n = 0; for (const s of G.structs) if (s.store && STRUCTS[s.k].kind === 'storage') n += s.store[id] || 0; return n; };
+const count = id => { const n = bagCount(id) + (useStore() ? storedOf(id) : 0); return SBX() && ITEMS[id] ? Math.max(999, n) : n; };
+// tools you hold (shovel, drill) and books you keep reusing don't take bag space: they have their own section
+const TOOL_ITEMS = new Set(Object.keys(ITEMS).filter(id => ['shovel', 'drill', 'book'].includes(ITEMS[id].use)));
+const isToolItem = id => TOOL_ITEMS.has(id);
+const bagUsed = () => G.inv.reduce((a, s) => a + (isToolItem(s.id) ? 0 : 1), 0);
+const canAdd = id => isToolItem(id) || G.inv.some(s => s.id === id && s.n < STACK) || bagUsed() < G.slots;
 function addItem(id, n) {
   for (const s of G.inv) if (s.id === id && s.n < STACK) { const k = Math.min(n, STACK - s.n); s.n += k; n -= k; if (!n) return 0; }
-  while (n > 0 && G.inv.length < G.slots) { const k = Math.min(n, STACK); G.inv.push({ id, n: k }); n -= k; }
+  while (n > 0 && (isToolItem(id) || bagUsed() < G.slots)) { const k = Math.min(n, STACK); G.inv.push({ id, n: k }); n -= k; }
   return n;
 }
-function take(id, n) { if (SBX()) return; for (let i = G.inv.length - 1; i >= 0 && n > 0; i--) { const s = G.inv[i]; if (s.id !== id) continue; const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) G.inv.splice(i, 1); } }
+const fmtN = n => n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace(/\.0$/, '') + 'm' : n >= 1e4 ? (n / 1e3).toFixed(n < 1e5 ? 1 : 0).replace(/\.0$/, '') + 'k' : String(n); // 12345 -> 12.3k
+function take(id, n) {
+  if (SBX()) return;
+  for (let i = G.inv.length - 1; i >= 0 && n > 0; i--) { const s = G.inv[i]; if (s.id !== id) continue; const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) G.inv.splice(i, 1); }
+  if (n > 0 && useStore()) for (const s of G.structs) { // the bag first, then storage
+    if (n <= 0) break; if (!s.store || STRUCTS[s.k].kind !== 'storage' || !s.store[id]) continue;
+    const k = Math.min(n, s.store[id]); s.store[id] -= k; n -= k; if (!s.store[id]) delete s.store[id];
+  }
+}
 const hasAll = req => Object.entries(req).every(([id, n]) => count(id) >= n);
 const takeAll = req => Object.entries(req).forEach(([id, n]) => take(id, n));
 
@@ -217,18 +245,28 @@ function shake(a = 1.5, t = .1) { if (!SET.shake) return; shakeA = Math.max(shak
 const CHIP = { deadTree: '#6a5a5a', shadeRock: '#9b5cf0', bonePile: '#efe6d2', glowcap: '#5fe0b0', lavaRock: '#ff7a2e', emberBloom: '#ffd23f', tree: '#7a4a28', pine: '#2c7a5c', rock: '#a9abbd', sandRock: '#d9b07a', iron: '#eef1f8', coalRock: '#2a2433', birch: '#f0e6d2', cherry: '#ff9ad0', bigOak: '#5a3a20', giantPine: '#2c7a5c', palm: '#c99a58', willow: '#6a5a7a', ashTree: '#3a2d2e', gold: '#ffd23f', crystal: '#8fe6fb', bush: '#46b24a', flower: '#ff7ab8', cotton: '#ffffff', cactus: '#47b862', clayMound: '#b07a52', copper: '#d9733a', mushroom: '#e8455a', silver: '#eef3ff', geode: '#b884ff', obsidian: '#4a3a60', voidRock: '#b884ff', voidCrystal: '#b884ff', riftRock: '#e07bff', voidTree: '#6a3ac0', jungleTree: '#6b4129', vineBush: '#3fa84a', emeraldRock: '#2fbf62', moonRock: '#dde2ec', starCrystal: '#ffd23f', alienPlant: '#2fd6a0', candyTree: '#ff7ab8', lollipopPlant: '#e8455a', gumdropRock: '#7bdc69', chocoRock: '#7a4a2c' };
 
 // ---------------- drops / xp ----------------
+// drop items from your bag onto the ground in front of you (not tools)
+function dropItem(id, n) {
+  if (!id || isToolItem(id)) return; n = Math.min(n, count(id)); if (n <= 0) return;
+  take(id, n); if (!count(id)) ui.sel = null;
+  const x = G.p.x + (G.dir || 1) * 14, y = G.p.y - 2, piles = Math.min(n, 6);
+  for (let i = 0; i < piles; i++) { const k = Math.floor(n / piles) + (i < n % piles ? 1 : 0); drops.push({ id, n: k, x, y, z: 6, vx: rand(-18, 18) + (G.dir || 1) * 20, vy: rand(-14, 14), vz: rand(50, 80), t: 0, ph: Math.random() * 6, own: 1 }); }
+  Snd.pop(); toast(`Dropped ${n} ${itemName(id)}. Walk away and back over it to pick it up.`); renderUI(); hotbar(); save();
+}
 function spawnDrop(id, n, x, y, far) { drops.push({ id, n, x, y, z: 4, vx: rand(-34, 34), vy: rand(-22, 22), vz: rand(70, 105), t: 0, ph: Math.random() * 6, far }); }
 const allSkills = () => Object.keys(SKILLS).every(k => G.skills[k]);
+// enough points saved up to learn every skill still left: levels then give a Spirit Orb instead
+const spEnough = () => G.sp >= Object.keys(SKILLS).filter(k => !G.skills[k]).length;
 function addXP(n, x, y) {
   n = Math.max(1, Math.round(n * (1 + fx('xp'))));
   G.xp += n;
   if (x !== undefined) float(`+${n}`, x, y - 14, '#cbbcff');
   while (G.xp >= xpToNext(G.lvl)) {
-    const maxed = allSkills();
+    const maxed = spEnough();
     G.xp -= xpToNext(G.lvl); G.lvl++; if (maxed) spawnDrop('spiritOrb', 1, G.p.x, G.p.y - 20, true); else G.sp++; G.energy = maxEnergy(); G.hp = maxHP();
     Snd.level(); shake(2, .2); ring(G.p.x, G.p.y - 12, '#ffd23f', 26);
     for (let i = 0; i < 20; i++) puff(G.p.x, G.p.y - 12, ['#ffd23f', '#cbbcff', '#ffffff'][i % 3], 70, .9, 2);
-    banner(`Level ${G.lvl}`, maxed ? '+1 Spirit Orb (every skill learned). Energy and hearts refilled' : '+1 skill point. Energy and hearts refilled'); save();
+    banner(`Level ${G.lvl}`, maxed ? '+1 Spirit Orb (you have enough points for every skill). Energy and hearts refilled' : '+1 skill point. Energy and hearts refilled'); save();
   }
 }
 const FAR_RES = new Set(FAR.flatMap(b => Object.keys(BIOMES[b].weights)).filter(k => RES[k] && !['rock', 'gold', 'silver', 'crystal', 'flower', 'mushroom', 'obsidian', 'shadeRock', 'voidRock', 'meteoriteRock'].includes(k)));
@@ -244,12 +282,14 @@ function breakRes(k, store) {
     if (id === 'wood') n += fx('woodBonus');
     if (id === 'stone' && Math.random() < fx('stoneBonus')) n++;
     if (id.endsWith('Ore') && Math.random() < fx('oreBonus')) n++;
+    if (ENCH_ORES.includes(id) && Math.random() < fx('enchOreDbl')) n++;
     if (FAR_RES.has(r.t) && Math.random() < fx('biomeBonus')) n++;
+    if (['flower', 'bush', 'cotton', 'cactus'].includes(r.t) && Math.random() < fx('plantBonus')) n++;
     out(id, n);
   }
   if (Math.random() < fx('orbMine')) { out('spiritOrb', 1); float('Spirit Orb!', cx, cy - 30, '#7fd0ff'); }
   if (Math.random() < fx('jackpot')) { out('coin', irand(5, 12)); float('Jackpot!', cx, cy - 30, '#ffd23f'); }
-  if (Math.random() < (def.coin || 0) * (1 + fx('coinDrop'))) { const [a, b] = def.coinN || [1, 1]; out('coin', irand(a, b)); }
+  if (Math.random() < (def.coin || 0) * COIN_LUCK * (1 + fx('coinDrop'))) { const [a, b] = def.coinN || [1, 1]; out('coin', irand(a, b)); }
   if (dbl) float('Double!', cx, cy - 22, '#ffd23f');
   addXP(store ? Math.ceil(def.xp / 2) : def.xp, cx, cy);
   G.stats.mined++; G.stats.minedType[r.t] = (G.stats.minedType[r.t] || 0) + 1;
@@ -279,14 +319,41 @@ function swing(k) {
   if (tired && tiredMsgT <= 0) { toast('Out of energy! Eat food (F) to swing at full speed.'); tiredMsgT = 5; }
   if (r.hp <= 0) breakRes(k);
 }
+// wand bolts chip at trees and rocks too: half their damage, and rocks too hard for your pickaxe still shrug them off
+const WAND_MINE = .5;
+function wandHitRes(k, d) {
+  resBlast(k, d * WAND_MINE); // wands chip anything now (no more "Too hard"); only enchanting veins still need the pickaxe
+}
+const resAim = k => ({ x: (k % WT + .5) * T, y: ((k / WT | 0) + .5) * T + 8, res: 1 }); // bolts aimed at a tree or rock stop at the first one they reach; bolts at enemies fly over them
+// the nearest tree or rock a wand can reach, preferring the way you're facing
+function resInRange(R) {
+  let best = null, bd = R; const n = Math.ceil(R / T), tx0 = Math.floor(G.p.x / T), ty0 = Math.floor(G.p.y / T);
+  for (let y = ty0 - n; y <= ty0 + n; y++) for (let x = tx0 - n; x <= tx0 + n; x++) {
+    if (!inWorld(x, y) || !G.res[y * WT + x]) continue;
+    let d = Math.hypot((x + .5) * T - G.p.x, (y + .5) * T - (G.p.y - 4)); const f = Math.sign((x + .5) * T - G.p.x); if (f && f !== G.dir) d += 24;
+    if (d < bd) { bd = d; best = y * WT + x; }
+  }
+  return best;
+}
 function faceToward(x, y) { const dx = x - G.p.x, dy = y - (G.p.y - 8); if (Math.abs(dx) > 2) G.dir = Math.sign(dx); G.face = dy < -8 && Math.abs(dy) > Math.abs(dx) * .8 ? 'back' : 'front'; }
+const halfH = n => n === 1 ? '\u00bd heart' : `${n / 2 % 1 ? (n / 2).toFixed(1).replace('.5', '\u00bd').replace(/^0/, '') : n / 2} heart${n > 2 ? 's' : ''}`;
+function foodFx(id) {
+  const it = ITEMS[id]; if (!it || !it.food) return null;
+  return { en: Math.round(it.food * (1 + fx('foodBonus'))), hp: (it.heal || 0) + fx('foodHeal') + (it.sweet ? fx('sweet') : 0) };
+}
+// "+28 energy · heals 1 heart" (html); pass true for plain text
+function foodLine(id, plain) {
+  const f = foodFx(id); if (!f) return '';
+  const t = `+${f.en} energy${f.hp ? ` \u00b7 heals ${halfH(f.hp)}` : ' \u00b7 no healing'}`;
+  return plain ? t : `<span class="foodl">${img('bolt', 'ic')}+${f.en} energy${f.hp ? ` ${img('heart', 'ic')}heals ${halfH(f.hp)}` : ''}</span>`;
+}
 function eat(id) {
   const it = ITEMS[id], f = it?.food; if (!f || !count(id)) return false;
   const sw = it.sweet ? fx('sweet') : 0, heal = (it.heal || fx('foodHeal') || sw) && G.hp < maxHP();
   if (G.energy >= maxEnergy() - .5 && !heal) { toast('Already full of energy.'); return false; }
-  const fe = Math.round(f * (1 + fx('foodBonus'))), fh = (it.heal || 0) + fx('foodHeal') + sw;
+  const { en: fe, hp: fh } = foodFx(id);
   take(id, 1); G.energy = Math.min(maxEnergy(), G.energy + fe);
-  if (fh && G.hp < maxHP()) { G.hp = Math.min(maxHP(), G.hp + fh); float(`+${fh / 2} heart${fh > 2 ? 's' : ''}`, G.p.x, G.p.y - 44, '#ff9aa6'); }
+  if (fh && G.hp < maxHP()) { G.hp = Math.min(maxHP(), G.hp + fh); float(`+${halfH(fh)}`, G.p.x, G.p.y - 44, '#ff9aa6'); }
   float(`+${fe} energy`, G.p.x, G.p.y - 36, '#ffd23f'); Snd.eat(); ring(G.p.x, G.p.y - 14, '#ffd23f', 12);
   return true;
 }
@@ -322,6 +389,7 @@ function canPlace(k, tx, ty) {
   return true;
 }
 function placeStruct(k, tx, ty) {
+  if (gCarry && gCarry.s && gCarry.s.k === k) return dropCarry(tx, ty); // a building moved with the drill costs nothing to set down
   const def = STRUCTS[k], cost = costOf(k);
   if (!hasAll(cost)) { toast(`Not enough materials for a ${def.name}.`); Snd.err(); buildMode = null; updateBuildBar(); return false; }
   if (!canPlace(k, tx, ty)) { Snd.err(); if (def.water) toast('Bridges and landfill go on the water at the edge of land you own.'); return false; }
@@ -334,13 +402,13 @@ function placeStruct(k, tx, ty) {
     Snd.splash();
   } else {
     G.structs.push({ k, tx, ty, q: [], t: 0, born: time }); rebuildOcc();
-    if (def.kind === 'home') { const ns = G.structs[G.structs.length - 1]; setTimeout(() => openStation('home', ns), 60); }
+    if (def.kind === 'home' || def.kind === 'shop') { const ns = G.structs[G.structs.length - 1]; setTimeout(() => openStation(def.kind, ns), 60); }
     if (def.kind === 'bridge') { Snd.bridge(); for (let i = 0; i < 6; i++) puff(cx, cy + 4, '#b9e6ff', 30, .4, 1); } else Snd.place();
   }
   G.stats.built[k] = (G.stats.built[k] || 0) + 1;
   save();
   // keep placing bridges / plots / torches / small decor while you still can afford them
-  if (def.kind === 'home') buildMode = null;
+  if (def.kind === 'home' || def.kind === 'shop') buildMode = null;
   else if (!hasAll(costOf(k))) { buildMode = null; toast(`Out of materials for another ${def.name}.`); }
   updateBuildBar(); uiDirty();
   return true;
@@ -359,6 +427,7 @@ function demolish(s) {
 const queued = rid => G.structs.reduce((n, s) => n + s.q.filter(q => q === rid).length, 0);
 function recipeBlock(rid) {
   const r = RECIPES[rid];
+  if (r.special === 'gear') return gearBlock(r);
   if (r.special === 'tool') {
     const tier = TOOLS[r.tool].tier, cur = TOOLS[G.tool].tier;
     if (cur >= tier) return 'Owned';
@@ -372,6 +441,13 @@ function recipeBlock(rid) {
     if (r.lvl > cur + 1) return 'Needs the one before';
     if (inQ(r.special)) return 'In progress';
   }
+  if (r.special === 'artifact') { if (G.arts.includes(r.art)) return 'Owned'; if (inQ('artifact')) return 'In progress'; }
+  if (r.special === 'shield') {
+    const tier = SHIELDS[r.shield].tier, cur = SHIELDS[G.shield].tier;
+    if (cur >= tier) return 'Owned';
+    if (tier > cur + 1) return `Needs ${Object.values(SHIELDS).find(t => t.tier === tier - 1).name}`;
+    if (inQ('shield')) return 'In progress';
+  }
   if (r.special === 'sword') {
     const tier = SWORDS[r.sword].tier, cur = SWORDS[G.sword].tier;
     if (cur >= tier) return 'Owned';
@@ -384,7 +460,7 @@ function recipeBlock(rid) {
 function enqueue(s, rid, times = 1) {
   const r = RECIPES[rid]; let done = 0;
   for (let i = 0; i < times; i++) {
-    if (s.q.length >= 8) { toast('Queue is full (8).'); break; }
+    const qMax = 8 + fx('queue'); if (s.q.length >= qMax) { toast(`Queue is full (${qMax}).`); break; }
     const need = recipeIn(rid, s);
     if (recipeBlock(rid) || !hasAll(need)) break;
     takeAll(need); s.q.push(rid); done++;
@@ -394,17 +470,21 @@ function enqueue(s, rid, times = 1) {
 function structTick(dt) {
   for (const s of G.structs) {
     if (!s.q.length) { s.t = 0; continue; }
-    const r = RECIPES[s.q[0]]; s.t += dt * (1 + fx('craft') + powerOf(s));
+    let r = RECIPES[s.q[0]]; s.t += dt * (1 + fx('craft') + powerOf(s));
     const b = structBase(s);
     if ((s.k === 'furnace' || s.k === 'forge') && Math.random() < dt * 5) parts.push({ x: b.x + 9, y: b.y - 36, vx: rand(-4, 4), vy: -16, t: 0, life: 1.6, col: '#d8d8e6', size: 2, g: -3, smoke: 1 });
     if (s.t >= r.t) {
       s.t = 0; s.q.shift(); G.stats.crafted++;
+      if (r.out === 'coin' && fx('mint') && !r.special) r = Object.assign({}, r, { n: Math.round(r.n * (1 + fx('mint'))) }); // Tycoon
       const out = r.special ? r.special : r.out; G.stats.made[r.out] = (G.stats.made[r.out] || 0) + (r.n || 1);
       const c = structCenter(s);
-      if (r.special === 'tool') { G.tool = r.tool; banner(TOOLS[r.tool].name, `Swing damage ${dmg()}`); }
-      else if (r.special === 'bag') { G.bagLvl = r.lvl; recalcSlots(); banner(r.label.split(' (')[0], `Your bag now holds ${G.slots} stacks`); }
-      else if (r.special === 'wallet') { G.wallet = r.lvl; banner(r.label.split(' (')[0], `+${WALLETS[r.lvl - 1]}% coins from everything`); }
-      else if (r.special === 'sword') { G.sword = r.sword; autoSlot('sword'); banner(SWORDS[r.sword].name, `Hits enemies for ${weaponDmg()}. Select it on your hotbar to fight.`); }
+      if (r.special === 'tool') { G.tool = r.tool; autoSlot('pick'); reveal('tool', 'pick_' + r.tool, TOOLS[r.tool].name, `Swing damage ${dmg()}`); }
+      else if (r.special === 'bag') { G.bagLvl = r.lvl; recalcSlots(); reveal('bag', 'bag', r.label.split(' (')[0], `Your bag now holds ${G.slots} kinds of items`); }
+      else if (r.special === 'wallet') { G.wallet = r.lvl; reveal('gear', 'wallet', r.label.split(' (')[0], `+${WALLETS[r.lvl - 1]}% coins from everything`); }
+      else if (r.special === 'sword') { G.sword = r.sword; autoSlot('sword'); reveal('tool', 'sword_' + r.sword, SWORDS[r.sword].name, `Hits enemies for ${weaponDmg()}. Select it on your hotbar to fight.`); }
+      else if (r.special === 'artifact') grantReward(['artifact', r.art]);
+      else if (r.special === 'gear') gearGive(r.gear, r.tier);
+      else if (r.special === 'shield') { G.shield = r.shield; const S = SHIELDS[r.shield]; reveal('gear', 'shield_' + r.shield, S.name, `Takes ${Math.round(S.def * 100)}% off every hit, and blocks ${Math.round(S.block * 100)}% of hits completely`); }
       else if (r.special === 'shape') { G.shapes[r.shape] = (G.shapes[r.shape] || 0) + 1; fxDirty(); notify(`${SHAPES[r.shape].name} ${G.shapes[r.shape]}/5 joins you`, 'shape_' + r.shape); }
       else { const twice = r.out !== 'coin' && Math.random() < fx('craftDbl'); if (twice) float('Double!', c.x, c.y - 26, '#ffd23f'); for (let k = twice ? 2 : 1; k > 0; k--) for (let i = 0; i < (r.out === 'coin' ? Math.min(r.n, 6) : r.n); i++) spawnDrop(r.out, r.out === 'coin' ? (i === 0 ? r.n - Math.min(r.n, 6) + 1 : 1) : 1, c.x, c.y, true); }
       addXP(Math.ceil(r.t * 1.2 * (1 + fx('craftXp'))), c.x, c.y - 10);
@@ -426,10 +506,10 @@ function farmTick(dt) {
   for (const s of G.structs) {
     if (s.k !== 'plot') continue;
     const k = s.ty * WT + s.tx, biome = landOfTile(s.tx, s.ty).b;
-    s.wet = wetSet.has(k) || (rain && biome !== 'desert');
+    const tot = totemNear(s); s.wet = tot || wetSet.has(k) || (rain && biome !== 'desert');
     if (s.crop && s.crop.g < 1) {
       const c = CROPS[s.crop.c];
-      s.crop.g = Math.min(1, s.crop.g + dt / c.t * (s.wet ? 1.8 : 1) * (1 + fx('crop') + (isNight() ? fx('nightCrop') : 0)));
+      s.crop.g = Math.min(1, s.crop.g + dt / c.t * (s.wet ? 1.8 : 1) * (1 + fx('crop') + (tot ? .25 : 0) + (isNight() ? fx('nightCrop') : 0)));
       if (s.crop.g >= 1) { s.pop = time; }
     }
   }
@@ -500,7 +580,11 @@ const qDone = q => q.goals.every(([, f, n]) => f(G) >= n);
 const questReady = q => !G.quests[q.id] && qOpen(q) && qDone(q);
 function claimQuest(id) {
   const q = QUESTS.find(q => q.id === id); if (!q || !questReady(q)) return;
-  G.quests[id] = 1; grantReward(q.reward); save(); uiDirty();
+  G.quests[id] = 1; G.qSeen[id] = 1; grantReward(q.reward); save();
+  // redraw straight away: the quest list, the Quests badge, and any 'quest done' note about it
+  if (ui.focus === id) ui.focus = null;
+  const t = $('toast'); if (t && t.textContent.includes(q.name)) t.classList.remove('on');
+  if (ui.mode) renderUI(); hud();
 }
 // tell the player when owning more land makes new resources start appearing
 function discoveries() {
@@ -544,12 +628,15 @@ const reachOf = k => Math.hypot((k % WT + .5) * T - G.p.x, ((k / WT | 0) + .5) *
 
 cv.addEventListener('pointerdown', e => {
   if (!running) return;
-  Snd.init(); e.preventDefault(); cv.setPointerCapture?.(e.pointerId);
-  ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.t0 = performance.now(); pending = null; walkTo = null;
+  Snd.init(); e.preventDefault(); try { cv.setPointerCapture?.(e.pointerId); } catch (_) { } // the controller's pointer has no real pointer to capture
+  ptr.down = true; ptr.mouse = e.pointerType === 'mouse'; ptr.x = e.clientX; ptr.y = e.clientY; ptr.t0 = performance.now(); pending = null; walkTo = null;
   const w = toWorld(e.clientX, e.clientY);
   if (e.button === 2) { buildMode = null; updateBuildBar(); ptr.down = false; return; }
+  if (carryClick(w)) { ptr.down = false; return; } // setting down a tree or rock moved with the drill
   if (buildMode) { const g = ghostPos(); placeStruct(buildMode, g.tx, g.ty); ptr.down = false; return; }
   const onThing = signAt(w.x, w.y) >= 0 || npcAt(w.x, w.y) || structAtPoint(w.x, w.y) || critterAt(w.x, w.y) || (G.dg && dgObjs.some(o => Math.abs(w.x - o.x) < 12 && w.y > o.y - 22 && w.y < o.y + 4));
+  if (toolKind() === 'shovel' && !onThing && !foeAt(w.x, w.y)) { heldAt = w; digTry(); heldAt = null; ptr.down = false; return; }
+  if (toolKind() === 'drill' && !foeAt(w.x, w.y)) { heldAt = w; drillUse(); heldAt = null; ptr.down = false; return; } // the drill acts on whatever you tap, buildings included
   if (heldItem() && !onThing) { heldAt = w; useHeld(); heldAt = null; ptr.down = false; return; } // food, potions and scrolls in hand are used on click
   const li = signAt(w.x, w.y); if (li >= 0) { openStation('buy', li); ptr.down = false; return; }
   const nid = npcAt(w.x, w.y); if (nid) { pending = { kind: 'npc', id: nid }; ptr.down = false; return; }
@@ -564,7 +651,7 @@ cv.addEventListener('pointerdown', e => {
 });
 addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; });
 addEventListener('pointerup', () => {
-  if (ptr.down && SET.clickMove && performance.now() - ptr.t0 < 220 && G) { const w = toWorld(ptr.x, ptr.y); if (resAt(w.x, w.y) === null) walkTo = { x: w.x, y: w.y }; }
+  if (ptr.down && SET.clickMove && performance.now() - ptr.t0 < 220 && G && !(ptr.mouse && toolKind() === 'wand')) { const w = toWorld(ptr.x, ptr.y); if (resAt(w.x, w.y) === null) walkTo = { x: w.x, y: w.y }; }
   ptr.down = false;
 });
 cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -612,13 +699,15 @@ function update(dt) {
   if (ptr.down && !buildMode && foeAt(toWorld(ptr.x, ptr.y).x, toWorld(ptr.x, ptr.y).y)) {
     const w = toWorld(ptr.x, ptr.y), f = foeAt(w.x, w.y);
     const d = Math.hypot(f.x - G.p.x, f.y - G.p.y);
-    if (tool === 'wand' && d < 150) castWand(f);
+    if (tool === 'wand' && d < 150 * (1 + fx('wandRange') * .6)) castWand(f);
+    else if (tool === 'bow' && d < 200) shootBow(f);
     else if ((tool === 'sword' || tool === 'pick') && d <= 26 + (f.r || 0)) foe = f; // a pickaxe fights too, just weakly
     else if (!tool) needTool('a tool', 'fight');
     else if (cm) { mx = f.x - G.p.x; my = f.y - G.p.y; }
   } else if (ptr.down && !buildMode) {
     const w = toWorld(ptr.x, ptr.y), k = resAt(w.x, w.y);
-    if (k !== null) { if (tool !== 'pick') needTool('your pickaxe', 'mine'); else if (reachOf(k) <= 27) target = k; else if (cm) { mx = w.x - G.p.x; my = w.y - G.p.y; } }
+    if (k !== null) { if (tool === 'wand') castWand(resAim(k)); else if (tool !== 'pick') needTool('your pickaxe', 'mine'); else if (reachOf(k) <= 27) target = k; else if (cm) { mx = w.x - G.p.x; my = w.y - G.p.y; } }
+    else if (tool === 'wand' && ptr.mouse) castWand({ x: w.x, y: w.y + 8, res: 1 }); // with a wand, a mouse click fires at the pointer
     else if (cm && Math.hypot(w.x - G.p.x, w.y - G.p.y) > 6) { mx = w.x - G.p.x; my = w.y - G.p.y; }
   } else if (pending && pending.kind === 'npc') {
     const n = G.npcs[pending.id], d = Math.hypot(n.x - G.p.x, n.y - G.p.y);
@@ -646,10 +735,10 @@ function update(dt) {
   if ((keys.has(K.action) || keys.has('j')) && heldItem()) useHeld();
   else if (keys.has(K.action) || keys.has('j')) {
     // what Space does depends on the tool in your hand; crops, animals and chests work with anything
-    const k = G.dg ? null : nearestRes(), rp = G.dg ? null : nearestRipe(), nf = (tool === 'sword' || tool === 'pick') && nearestFoe(30), far = tool === 'wand' && nearestFoe(140), dgo = G.dg && dgNear(24), an = !G.dg && nearestCritter(24);
-    if (nf) foe = nf; else if (far) castWand(far); else if (dgo) { if (swingCD <= 0) { dgUse(dgo); swingCD = .4; } }
+    let wk = null; const k = G.dg ? null : nearestRes(), rp = G.dg ? null : nearestRipe(), nf = (tool === 'sword' || tool === 'pick') && nearestFoe(30), far = tool === 'wand' && nearestFoe(140 * (1 + fx('wandRange') * .6)), bf = tool === 'bow' && nearestFoe(190), dgo = G.dg && dgNear(24), an = !G.dg && nearestCritter(24);
+    if (nf) foe = nf; else if (far) castWand(far); else if (bf) shootBow(bf); else if (dgo) { if (swingCD <= 0) { dgUse(dgo); swingCD = .4; } }
     else if (an) { if (swingCD <= 0) { collectCritter(an); swingCD = .4; } }
-    else if (rp) ripe = rp; else if (k !== null) { if (tool === 'pick') target = k; else if (!nearestFoe(40)) needTool('your pickaxe', 'mine'); }
+    else if (rp) ripe = rp; else if (tool === 'shovel') digTry(); else if (tool === 'drill') { heldAt = null; drillUse(); } else if (tool === 'wand' && !G.dg && (wk = resInRange(110)) !== null) castWand(resAim(wk)); else if (tool === 'wand') castWand(wandAim()); else if (k !== null) { if (tool === 'pick') target = k; else if (!nearestFoe(40)) needTool('your pickaxe', 'mine'); }
   }
   if (foe) attack(foe);
   else if (target !== null) swing(target);
@@ -657,7 +746,7 @@ function update(dt) {
 
   moving = false;
   if (mx || my) {
-    const len = Math.hypot(mx, my), spd = 64 * (1 + fx('speed') + (fx('astro') && !G.dg && ['space', 'void'].includes(landOfTile(G.p.x / T | 0, G.p.y / T | 0)?.b) ? fx('astro') : 0)) * (G.slowT > 0 ? .6 : 1) * dt, ox = G.p.x, oy = G.p.y;
+    const len = Math.hypot(mx, my), spd = 64 * (1 + (sprinting() && !walkTo && !pending ? SPRINT_SPEED : 0) + fx('speed') + (fx('astro') && !G.dg && ['space', 'void'].includes(landOfTile(G.p.x / T | 0, G.p.y / T | 0)?.b) ? fx('astro') : 0)) * (G.slowT > 0 ? .6 : 1) * dt, ox = G.p.x, oy = G.p.y;
     moveBy(mx / len * spd, my / len * spd);
     const prog = Math.hypot(G.p.x - ox, G.p.y - oy) < spd * .2;
     if (walkTo && prog) walkTo = null;
@@ -675,12 +764,13 @@ function update(dt) {
     d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= .9; d.vy *= .9;
     if (d.t < .5) continue;
     const dx = G.p.x - d.x, dy = G.p.y - 8 - d.y, dist = Math.hypot(dx, dy);
+    if (d.own) { if (d.own === 1) { if (dist > 24) d.own = 2; continue; } if (dist > 20) continue; d.own = 0; } // dropped by you: walk away, then come back to it
     const room = d.id === 'coin' || canAdd(d.id);
     if (room && dist < mr) { const a = Math.min(1, 260 / (dist + 30)) * 9; d.vx += dx / dist * a; d.vy += dy / dist * a; }
     if (room && dist < 7) {
       drops.splice(i, 1); pickPitch = Math.min(pickPitch + 1, 12); pickPitchT = .5;
       let n = d.n;
-      if (d.id === 'coin') { n = gainCoins(d.n); Snd.coin(); } else { addItem(d.id, d.n); Snd.pick(pickPitch); G.stats.got[d.id] = (G.stats.got[d.id] || 0) + d.n; }
+      if (d.id === 'coin') { n = gainCoins(d.n); Snd.coin(); } else { addItem(d.id, d.n); Snd.pick(pickPitch); G.stats.got[d.id] = (G.stats.got[d.id] || 0) + d.n; if (d.id === 'spiritOrb') for (let o = 0; o < d.n; o++) reveal('orb', 'spiritOrb', 'Spirit Orb', 'Open your bag and use it to level up, or for more hearts, energy or speed.'); }
       if (n) feedAdd(d.id, n); uiDirty(true);
     }
   }
@@ -780,7 +870,7 @@ function render() {
   // soil under plots, and bridges over the water
   for (const s of G.structs) if (s.k === 'plot') ctx.drawImage(s.wet ? Art.spr.soilWet : Art.spr.soil, s.tx * T, s.ty * T);
   for (const s of G.structs) if (s.k === 'bridge') {
-    const by = s.born && time - s.born < .3 ? Math.round((1 - ease.out((time - s.born) / .3)) * -6) : 0;
+    const by = s.born && time >= s.born && time - s.born < .3 ? Math.round((1 - ease.out((time - s.born) / .3)) * -6) : 0;
     ctx.drawImage(Art.spr.bridge, s.tx * T, s.ty * T + by);
     if (!walkable(s.tx, s.ty - 1)) { ctx.fillStyle = '#5c3520'; ctx.fillRect(s.tx * T, s.ty * T + 2, T, 1); }
   }
@@ -799,7 +889,7 @@ function render() {
   }
   }
 
-  if (!G.dg) drawHoles();
+  if (!G.dg) { drawHoles(); drawLures(); }
   // sortable objects
   const objs = [];
   if (!G.dg) {
@@ -833,7 +923,7 @@ function render() {
   for (const o of objs) {
     if (o.k === 'r') drawRes(o.id);
     else if (o.k === 's') drawStruct(o.s);
-    else if (o.k === 'd') { const d = o.d, bob = d.z ? 0 : Math.round(Math.sin(time * 4 + d.ph) * 1.2); ctx.drawImage(Art.spr['i_' + d.id], Math.round(d.x) - 7, Math.round(d.y - d.z) - 9 + bob); }
+    else if (o.k === 'd') { const d = o.d, bob = d.z ? 0 : Math.round(Math.sin(time * 4 + d.ph) * 1.2); Art.spr['i_' + d.id] && ctx.drawImage(Art.spr['i_' + d.id], Math.round(d.x) - 7, Math.round(d.y - d.z) - 9 + bob); }
     else if (o.k === 'p') drawPlayer();
     else if (o.k === 'sign') drawSign(o.i);
     else if (o.k === 'n') drawNpc(o.id);
@@ -842,7 +932,7 @@ function render() {
     else if (o.k === 'b') drawBug(o.g);
     else if (o.k === 'o') drawDgObj(o.o);
   }
-  drawShots(); drawDisaster(); if (!G.dg) drawLost(); drawBugs();
+  drawShots(); drawBombs(); drawDisaster(); if (!G.dg) drawLost(); drawBugs();
   for (const b of breakFx) { const a = b.t / .16, sc = 1 + a * .25; ctx.save(); ctx.globalAlpha = 1 - a; ctx.translate(b.x, b.y); ctx.scale(sc, sc); ctx.drawImage(whiteOf(b.spr), -Math.floor(b.spr.width / 2), -b.spr.height); ctx.restore(); }
   for (const p of parts) {
     const a = Math.max(0, 1 - p.t / p.life);
@@ -853,19 +943,21 @@ function render() {
   ctx.globalAlpha = 1;
   if (!G.dg) drawBoostReach();
   if (buildMode) drawGhost();
+  drawCarry();
 
   // lighting, then weather on top, then UI-ish marks
   const L = applyLighting(cx, cy);
   drawBolts();
   if (!G.dg) drawWeather();
   const hk = hoverK ?? (keys.size ? nearestRes() : null);
-  if (hk !== null && G.res[hk]) brackets(hk, reachOf(hk) <= 27 ? '#ffffff' : 'rgba(255,255,255,.4)');
+  if (hk !== null && G.res[hk] && reachOf(hk) <= 27) brackets(hk, '#ffffff'); // only once it's in reach
   for (const f of floats) {
     if (!SET.nums && /^[+-]?\d/.test(f.text)) continue;
     const a = f.t < .7 ? 1 : 1 - (f.t - .7) / .3, p = ease.out(Math.min(1, f.t / .6)), pop = f.t < .12 ? 1 + (1 - f.t / .12) * .4 : 1;
     ctx.globalAlpha = a; wtext(f.text, f.x, f.y - p * 12, f.col, 'center', pop);
   }
   ctx.globalAlpha = 1;
+  drawCue(); drawBarks();
   disasterOverlay();
   if (WX.flash > .7 && SET.flash) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(0, 0, W, H); }
 }
@@ -890,10 +982,17 @@ function drawRes(k) {
     ctx.globalAlpha = 1;
   }
 }
+// a plain crate the size of the building, used only if its picture is somehow missing
+const standIns = {};
+function structStandIn(s) {
+  const d = sz(s.k), k = d.w + 'x' + d.h; if (standIns[k]) return standIns[k];
+  const c = Art.mk(d.w * T, d.h * T + 4); c.r(1, 4, d.w * T - 2, d.h * T, '#8a5a32'); c.r(1, 4, d.w * T - 2, 3, '#a0673a'); c.r(3, 9, d.w * T - 6, 2, '#5e3a1e'); Art.outline(c);
+  return (standIns[k] = c.c);
+}
 function drawStruct(s) {
   const b = structBase(s), bx = b.x, by = b.y;
   let dy = 0, sq = 0;
-  if (s.born && time - s.born < .45) { const a = (time - s.born) / .45; dy = -Math.round((1 - ease.bounce(a)) * 14); if (a > .5 && a < .75) sq = .08; }
+  if (s.born && time >= s.born && time - s.born < .45) { const a = (time - s.born) / .45; dy = -Math.round((1 - ease.bounce(a)) * 14); if (a > .5 && a < .75) sq = .08; }
   if (s.k === 'plot') {
     const st = cropStage(s); if (st < 0) return;
     const sp = Art.spr[`crop_${s.crop.c}_${st}`];
@@ -905,7 +1004,7 @@ function drawStruct(s) {
   }
   const working = s.q && s.q.length;
   if (working) sq += Math.sin(time * 10) * .015;
-  const sp = Art.spr[sprKey(s)];
+  const sp = Art.spr[sprKey(s)] || Art.spr[s.k] || structStandIn(s); // never let one missing picture stop the rest being drawn
   if (s.k === 'rune' && s.pop && time - s.pop < .25) sq -= .12 * (1 - (time - s.pop) / .25);
   if (s.k === 'chest' && !s.opened) sq += Math.max(0, Math.sin(time * 5 + s.tx)) * .04;
   ctx.save(); ctx.translate(bx, by + dy);
@@ -949,18 +1048,22 @@ function drawPlayer() {
   const pick = () => {
     if (!swinging) return;
     const a = swingT / .22;
+    if (swingWep === 'bow') { const b = Art.spr['bow_' + G.bow]; ctx.save(); ctx.translate(px + dir * 7, py - 13); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(b, -4, -7); ctx.restore(); return; } // a bow is held out, not swung
     const ang = (a < .3 ? -2.3 - a * 1 : -2.6 + ease.out((a - .3) / .7) * 3.6) * dir;
-    const wep = swingWep === 'wand' ? Art.spr['i_wand_' + G.wand] : swingWep && G.sword !== 'none' ? Art.spr['sword_' + G.sword] : Art.spr['pick_' + G.tool];
+    const wep = swingWep === 'bow' ? Art.spr['bow_' + G.bow] : swingWep === 'shovel' ? Art.spr['shovel_' + G.shovel] : swingWep === 'drill' ? Art.spr.drill : swingWep === 'wand' ? Art.spr['i_wand_' + G.wand] : swingWep && G.sword !== 'none' ? Art.spr['sword_' + G.sword] : Art.spr['pick_' + G.tool];
     ctx.save(); ctx.translate(px + dir * 5, py - 15); ctx.rotate(ang); if (dir < 0) ctx.scale(-1, 1);
     ctx.drawImage(wep, -2, -12); ctx.restore();
     if (swingWep === true && a > .3 && a < .8) { ctx.globalAlpha = .5 * (1 - a); ctx.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) { const an = (-1.6 + i * .45) * dir; ctx.fillRect(Math.round(px + dir * 3 + Math.cos(an - Math.PI / 2 * dir) * 16), Math.round(py - 13 + Math.sin(an - Math.PI / 2 * dir) * 12), 2, 2); } ctx.globalAlpha = 1; }
   };
   const blink = G.iT > 0 && Math.floor(G.iT * 14) % 2;
   drawShapes(true);
+  const shp = G.shield !== 'none' && Art.spr['i_shield_' + G.shield];
+  if (shp && !back) { ctx.save(); ctx.translate(px - dir * 5, py - 8 + oy); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(shp, -7, -7); ctx.restore(); } // on the far arm, behind you
   if (back) pick();
   ctx.save(); ctx.translate(px, py + 1 + oy); if (moving && !swinging) ctx.transform(1, 0, -dir * .06, 1, 0, 0); ctx.scale(dir * sx, sy);
   if (!blink) ctx.drawImage(G.hurtT > 0 ? whiteOf(sp) : sp, -(sp.width >> 1), -sp.height + 1); ctx.restore();
   if (!back) pick();
+  if (shp && back) { ctx.save(); ctx.translate(px, py - 10 + oy); ctx.drawImage(shp, -7, -7); ctx.restore(); } // slung on your back
   const held = !swinging && toolIcon(toolOf());
   if (held && !back) { const sp2 = Art.spr[held.startsWith('wand_') ? 'i_' + held : held]; ctx.save(); ctx.translate(px + dir * 6, py - 10 + oy); ctx.rotate(-.5 * dir); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(sp2, -3, -11); ctx.restore(); }
   drawShapes(false);
@@ -984,7 +1087,7 @@ function brackets(k, col) {
 }
 function ghostPos() { const w = toWorld(ptr.x, ptr.y), { w: sw, h: sh } = sz(buildMode); return { tx: Math.round(w.x / T - sw / 2), ty: Math.round(w.y / T - sh / 2) }; }
 function drawGhost() {
-  const g = ghostPos(), { w, h } = sz(buildMode), ok = canPlace(buildMode, g.tx, g.ty) && hasAll(costOf(buildMode));
+  const g = ghostPos(), { w, h } = sz(buildMode), ok = canPlace(buildMode, g.tx, g.ty) && (gCarry || hasAll(costOf(buildMode)));
   const sp = Art.spr[buildMode === 'plot' ? 'soil' : buildMode === 'landfill' ? 'grass0' : buildMode];
   if (STRUCTS[buildMode].water) { // show where the water ring is
     ctx.fillStyle = 'rgba(255,255,255,.18)';

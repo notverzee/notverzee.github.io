@@ -4,8 +4,8 @@
 // ---------------- settings (saved separately from the game save) ----------------
 const SET_KEY = 'twechon-isles-settings';
 // keys: rebindable actions (arrow keys always move too). shake/weather/nums/feed/hints/particles: comfort options
-const KEY_DEFAULTS = { up: 'w', down: 's', left: 'a', right: 'd', action: ' ', eat: 'f', bag: 'e', quests: 'q', build: 'b', skills: 'k', wardrobe: 'c', lands: 'm', treasures: 't', settings: 'p' };
-const SET = Object.assign({ music: true, musicVol: .35, freq: 'often', sfxVol: 1, ambVol: .6, muted: false, off: {}, shake: true, weather: true, nums: true, feed: true, hints: true, particles: true, flash: true, clickMove: true }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
+const KEY_DEFAULTS = { up: 'w', down: 's', left: 'a', right: 'd', sprint: 'shift', action: ' ', eat: 'f', bag: 'e', quests: 'q', build: 'b', skills: 'k', wardrobe: 'c', lands: 'm', treasures: 't', settings: 'p' };
+const SET = Object.assign({ music: true, musicVol: .35, freq: 'often', sfxVol: 1, ambVol: .6, muted: false, off: {}, shake: true, weather: true, nums: true, feed: true, hints: true, cues: true, touchCtl: 'auto', useStore: true, padOn: true, padRumble: true, padLayout: 'auto', particles: true, flash: true, clickMove: true }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
 // round 5: music was too loud next to the sound effects, so older settings get quieter music once
 SET.keys = Object.assign({}, KEY_DEFAULTS, SET.keys || {});
 if (!SET.v5) { SET.v5 = 1; SET.musicVol = Math.min(SET.musicVol, .35); SET.sfxVol = Math.max(SET.sfxVol, .9); try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch (e) { } }

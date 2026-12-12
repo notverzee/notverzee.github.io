@@ -240,7 +240,7 @@ const Chars = (() => {
         const pp = { k: K, p: f === 'mender' ? '#b000ff' : '#e07bff', P: f === 'mender' ? '#dc9cff' : '#ffffff' };
         grid(A, ['kk....', 'kPkk..', 'kppkkk', 'kppppk', '.kpppk', '..kkk.'], HX + 2, HY + 4, pp);
         grid(A, ['..kk', 'kkPk', 'kppk', 'kppk', '.kk.'], HX + 9, HY + 5, pp);
-        for (const [x, y] of [[4, 11], [5, 10], [6, 10], [7, 10], [8, 10], [9, 11]]) hp(x, y);
+        for (const [x, y] of [[4, 11], [5, 10], [6, 10], [7, 10], [8, 10], [9, 11]]) hp(x, y, f === 'shadowMender' ? '#e07bff' : undefined); // the shadow's mouth glows purple like the others
       }
       // faces below were measured off Liam's drawings, scaled onto the 14px head (x 0-13, y 0-13)
       const px = (pts, c) => { for (const [x, y] of pts) hp(x, y, c); };
