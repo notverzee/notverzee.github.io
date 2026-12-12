@@ -96,7 +96,7 @@ function ensureState(g) {
   if (g.clock === undefined) g.clock = .36;
   g.day = g.day || 1;
   g.weather = g.weather || { kind: 'clear', t: 120 };
-  g.hint = g.v === 2 ? (g.hint || 0) : Math.min(g.hint || 0, 3);
+  g.hint = (g.v || 0) >= 2 ? (g.hint || 0) : Math.min(g.hint || 0, 3); // only very old saves rewind the tips (this used to catch every save, so tips came back on each load)
   for (const s of g.structs || []) { s.q = s.q || []; s.t = s.t || 0; }
   g.structs = g.structs || [];
   g.dir = g.dir || 1; g.face = g.face || 'front';
@@ -635,6 +635,8 @@ cv.addEventListener('pointerdown', e => {
   if (carryClick(w)) { ptr.down = false; return; } // setting down a tree or rock moved with the drill
   if (buildMode) { const g = ghostPos(); placeStruct(buildMode, g.tx, g.ty); ptr.down = false; return; }
   const onThing = signAt(w.x, w.y) >= 0 || npcAt(w.x, w.y) || structAtPoint(w.x, w.y) || critterAt(w.x, w.y) || (G.dg && dgObjs.some(o => Math.abs(w.x - o.x) < 12 && w.y > o.y - 22 && w.y < o.y + 4));
+  // standing next to something with a cue: a click on empty ground uses it (tools that act on the ground or aim at the pointer keep their click)
+  if (!onThing && !G.dg && !foeAt(w.x, w.y) && resAt(w.x, w.y) === null && !heldItem() && !['shovel', 'drill', 'wand'].includes(toolKind()) && useCue()) { ptr.down = false; return; }
   if (toolKind() === 'shovel' && !onThing && !foeAt(w.x, w.y)) { heldAt = w; digTry(); heldAt = null; ptr.down = false; return; }
   if (toolKind() === 'drill' && !foeAt(w.x, w.y)) { heldAt = w; drillUse(); heldAt = null; ptr.down = false; return; } // the drill acts on whatever you tap, buildings included
   if (heldItem() && !onThing) { heldAt = w; useHeld(); heldAt = null; ptr.down = false; return; } // food, potions and scrolls in hand are used on click
@@ -657,6 +659,8 @@ addEventListener('pointerup', () => {
 cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (!running) return;
+  // typing in a text box (like the Build search) shouldn't walk you around or open menus
+  const tg = e.target; if (tg && (tg.tagName === 'TEXTAREA' || (tg.tagName === 'INPUT' && /^(text|search|number)$/.test(tg.type)))) { if (e.key === 'Escape') tg.blur(); return; }
   const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
   keys.add(k); Snd.init();
@@ -665,6 +669,7 @@ addEventListener('keydown', e => {
   if (G && G.dead) { if ((k === 'enter' || k === ' ') && !$('overBtn').hidden) respawn(); return; }
   const act = keyAct(k);
   if (k === 'escape') { if (pop.open) closePop(); else if (buildMode) { buildMode = null; updateBuildBar(); } else if (ui.mode) closeUI(); else toggleDrop(); }
+  else if (k === 'enter' && !ui.mode && !pop.open && !buildMode) useCue(); // Enter uses whatever the cue is showing
   else if (k >= '0' && k <= '9' && k.length === 1) useHot((+k + 9) % 10);
   else if (act === 'settings' || act === 'treasures' || act === 'bag' || act === 'build' || act === 'skills' || act === 'quests' || act === 'wardrobe' || act === 'lands') toggleMenu(act);
   else if (k === 'tab' || k === 'i') toggleMenu('bag');
@@ -711,7 +716,7 @@ function update(dt) {
     else if (cm && Math.hypot(w.x - G.p.x, w.y - G.p.y) > 6) { mx = w.x - G.p.x; my = w.y - G.p.y; }
   } else if (pending && pending.kind === 'npc') {
     const n = G.npcs[pending.id], d = Math.hypot(n.x - G.p.x, n.y - G.p.y);
-    if (d < 24 || (d < 90 && (pending.stuck || 0) > .3)) { ui.dlg = { id: pending.id, step: n.met ? 'talk' : 'intro', pick: Math.random() }; n.fresh = 0; n.met = 1; openStation('npc', pending.id); faceToward(n.x, n.y - 10); n.talk = 2; if (!n.met) { n.met = 1; G.stats.talked++; } pending = null; }
+    if (d < 44 || (d < 90 && (pending.stuck || 0) > .3)) { ui.dlg = { id: pending.id, step: n.met ? 'talk' : 'intro', pick: Math.random() }; n.fresh = 0; n.met = 1; openStation('npc', pending.id); faceToward(n.x, n.y - 10); n.talk = 2; if (!n.met) { n.met = 1; G.stats.talked++; } pending = null; }
     else if ((pending.stuck || 0) > .6 || !cm) { toast(cm ? 'Can\'t reach them from here. Walk closer.' : 'Walk closer first.'); pending = null; }
     else { mx = n.x - G.p.x; my = n.y + 4 - G.p.y; }
   } else if (pending && (pending.kind === 'animal' || pending.kind === 'dg')) {
@@ -722,7 +727,7 @@ function update(dt) {
   } else if (pending) {
     const s = pending.s, c = structCenter(s), { h } = sz(s.k);
     const goal = { x: c.x, y: (s.ty + h) * T + 8 };
-    const dd = Math.hypot(goal.x - G.p.x, goal.y - G.p.y), near = Math.hypot(c.x - G.p.x, c.y - G.p.y) < (STRUCTS[s.k].walk ? 24 : 30) + h * 8;
+    const dd = Math.hypot(goal.x - G.p.x, goal.y - G.p.y), near = Math.hypot(c.x - G.p.x, c.y - G.p.y) < (STRUCTS[s.k].walk ? 24 : 30) + h * 8 || cueReach(s); // if its click prompt is showing, you're close enough
     if (near || dd < 6 || (dd < 100 && (pending.stuck || 0) > .3)) {
       if (pending.kind === 'harvest') harvest(s); else interact(s);
       faceToward(c.x, c.y); pending = null;
@@ -1060,12 +1065,14 @@ function drawPlayer() {
   const shp = G.shield !== 'none' && Art.spr['i_shield_' + G.shield];
   if (shp && !back) { ctx.save(); ctx.translate(px - dir * 5, py - 8 + oy); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(shp, -7, -7); ctx.restore(); } // on the far arm, behind you
   if (back) pick();
+  const held = !swinging && toolIcon(toolOf()), heldSp = held && Art.spr[held.startsWith('wand_') ? 'i_' + held : held];
+  // facing away: the held item is drawn first, sticking up over your shoulder from behind
+  if (heldSp && back) { ctx.save(); ctx.translate(px + dir * 6, py - 12 + oy); ctx.rotate(-.35 * dir); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(heldSp, -3, -12); ctx.restore(); }
   ctx.save(); ctx.translate(px, py + 1 + oy); if (moving && !swinging) ctx.transform(1, 0, -dir * .06, 1, 0, 0); ctx.scale(dir * sx, sy);
   if (!blink) ctx.drawImage(G.hurtT > 0 ? whiteOf(sp) : sp, -(sp.width >> 1), -sp.height + 1); ctx.restore();
   if (!back) pick();
   if (shp && back) { ctx.save(); ctx.translate(px, py - 10 + oy); ctx.drawImage(shp, -7, -7); ctx.restore(); } // slung on your back
-  const held = !swinging && toolIcon(toolOf());
-  if (held && !back) { const sp2 = Art.spr[held.startsWith('wand_') ? 'i_' + held : held]; ctx.save(); ctx.translate(px + dir * 6, py - 10 + oy); ctx.rotate(-.5 * dir); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(sp2, -3, -11); ctx.restore(); }
+  if (heldSp && !back) { const sp2 = heldSp; ctx.save(); ctx.translate(px + dir * 6, py - 10 + oy); ctx.rotate(-.5 * dir); if (dir < 0) ctx.scale(-1, 1); ctx.drawImage(sp2, -3, -11); ctx.restore(); }
   drawShapes(false);
 }
 function drawSign(i) {

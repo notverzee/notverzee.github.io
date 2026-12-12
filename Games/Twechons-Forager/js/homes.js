@@ -35,7 +35,7 @@ function homeTick(dt) {
     const def = STRUCTS[s.k]; s.store = s.store || {};
     if (homeStore(s) >= homeCap(s)) continue;
     s.wt = (s.wt || 0) + dt;
-    if (s.wt < homeRate(s)) continue;
+    if (s.wt < homeRate(s) / (SPEC[s.who].fast || 1)) continue; // Gooby works faster
     s.wt = 0;
     const D = SPEC[s.who].drops, tot = D.reduce((a, d) => a + d[3], 0); let r = Math.random() * tot, pick = D[0];
     for (const d of D) { r -= d[3]; if (r <= 0) { pick = d; break; } }

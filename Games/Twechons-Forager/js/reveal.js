@@ -65,6 +65,7 @@ addEventListener('keydown', e => {
 
 // ---------------- the jingles: a short fanfare made on the fly, a little different for each kind of find ----------------
 const NOTE = n => 440 * Math.pow(2, (n - 69) / 12); // MIDI note number -> Hz
+let RV_VOL = 1; // how loud the current jingle is (tools and gear are softer)
 function rvNote(f, t, d, type = 'square', v = .04, echo = true) {
   const ac = Snd.ac; if (!ac || SET.muted) return;
   const play = (at, vol) => {
@@ -73,7 +74,7 @@ function rvNote(f, t, d, type = 'square', v = .04, echo = true) {
     g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + .012); g.gain.setValueAtTime(vol, s + d * .6); g.gain.exponentialRampToValueAtTime(.0001, s + d);
     o.connect(g).connect(Snd.sfx); o.start(s); o.stop(s + d + .05);
   };
-  play(t, v); if (echo) { play(t + .16, v * .35); play(t + .32, v * .14); }
+  v *= RV_VOL; play(t, v); if (echo) { play(t + .16, v * .35); play(t + .32, v * .14); }
 }
 function rvRiser(d = .35, v = .05) { // a quick whoosh up as the screen darkens
   const ac = Snd.ac; if (!ac || SET.muted) return;
@@ -81,7 +82,7 @@ function rvRiser(d = .35, v = .05) { // a quick whoosh up as the screen darkens
   for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (i / n);
   const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime;
   f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(5000, t + d);
-  g.gain.value = v; src.buffer = b; src.connect(f).connect(g).connect(Snd.sfx); src.start(t);
+  g.gain.value = v * RV_VOL; src.buffer = b; src.connect(f).connect(g).connect(Snd.sfx); src.start(t);
 }
 function rvSparkle(t0, n = 8, lo = 84, hi = 100) { for (let i = 0; i < n; i++) rvNote(NOTE(lo + Math.random() * (hi - lo) | 0), t0 + i * .06 + Math.random() * .03, .18, 'sine', .022, false); }
 const JINGLES = {
@@ -99,8 +100,9 @@ const JINGLES = {
 function revealJingle(kind) {
   if (!Snd.ac || SET.muted) return;
   const [mel, step, chord, wave, bass] = JINGLES[kind] || JINGLES.tool, t0 = .22;
+  RV_VOL = ['tool', 'gear', 'bag', 'upgrade'].includes(kind) ? .45 : .7; // the square-wave fanfares for tools were the loudest
   rvRiser();
-  Snd.noise(.5, .05, 6000, 'highpass', t0 - .02); // the burst
+  Snd.noise(.5, .05 * RV_VOL, 6000, 'highpass', t0 - .02); // the burst
   mel.forEach((n, i) => n && rvNote(NOTE(n), t0 + i * step, step * 1.6, wave, .035));
   const tc = t0 + mel.length * step + .02;
   chord.forEach((n, i) => { rvNote(NOTE(n), tc + i * .015, 1.1, wave, .028); rvNote(NOTE(n) * 1.005, tc, 1.1, 'triangle', .02, false); });

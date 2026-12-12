@@ -150,7 +150,7 @@ function enterShop(s) {
   if (Math.random() < .55) { const f = FRIENDS[Math.random() * FRIENDS.length | 0]; vis.push({ kind: 'friend', f, x: 9.4 * T, y: 7.6 * T, ph: Math.random() * 6 }); }
   ROOM = { s, keep: id, stands, vis, p: { x: 6.5 * T, y: 8.4 * T, dir: -1, face: 'back', walk: 0 }, says: {}, t: 0, near: null };
   closeUI(); keys.clear(); Snd.door ? Snd.door() : Snd.click();
-  $('room').hidden = false; document.body.classList.add('inroom');
+  $('room').hidden = false; document.body.classList.add('inroom'); if ($('roomLeave')) $('roomLeave').textContent = 'Leave shop';
   roomSay(id, ['Welcome in!', `Welcome to my ${shopName(s)}!`, s.found ? 'Oh, a customer!' : 'Fresh stock today!'][Math.random() * 3 | 0]);
 }
 function leaveRoom() {
@@ -170,9 +170,10 @@ function roomNear() {
   for (const t of roomThings()) { const d = Math.hypot(t.x - p.x, t.y - p.y); if (d < t.reach && d < bd) { bd = d; best = t; } }
   return best;
 }
-const roomWord = t => !t ? '' : t.kind === 'buy' ? `Buy ${itemName(t.it)}` : 'Talk';
+const roomWord = t => !t ? '' : ROOM && ROOM.mus ? (t.kind === 'keep' ? 'Talk to Gooby' : museumWord(t)) : t.kind === 'buy' ? `Buy ${itemName(t.it)}` : 'Talk';
 function roomUse(t) {
   t = t || roomNear(); if (!t || pop.open) return;
+  if (ROOM.mus) return museumUse(t); // Gooby's Museum
   if (t.kind === 'buy') return buyPop(t.it);
   if (t.kind === 'keep') return talkPop(NPCS[t.id].name, Chars.url(...NPCS[t.id].look), talkLines(t.id), 'keep:' + t.id);
   if (t.kind === 'npc') return talkPop(NPCS[t.id].name, Chars.url(...NPCS[t.id].look), [barkLine(t.id), ...talkLines(t.id)], 'npc:' + t.id);
@@ -185,7 +186,7 @@ function talkPop(name, pic, lines, who) {
 function renderTalk() {
   const T_ = talkState; if (!T_) return;
   openPop(T_.name, `<div class="npcwrap"><div class="port inset big"><img src="${T_.pic}" alt=""></div><div class="say card">${esc(T_.lines[T_.n % T_.lines.length])}</div></div>
-    <div class="talkbt"><button class="pbtn" data-rtalk="1">Keep chatting</button>${T_.who.startsWith('keep:') ? '<button class="pbtn" data-rbrowse="1">What do you sell?</button>' : ''}<button class="pbtn y" data-popclose="1">Bye!</button></div>`, 'talk');
+    <div class="talkbt"><button class="pbtn" data-rtalk="1">Keep chatting</button>${T_.who.startsWith('keep:') ? '<button class="pbtn" data-rbrowse="1">What do you sell?</button>' : ''}${T_.who.startsWith('mus:') ? '<button class="pbtn" data-mopen="1">Show me the collection</button>' : ''}<button class="pbtn y" data-popclose="1">Bye!</button></div>`, 'talk');
 }
 function buyPop(it) {
   const items = shopStock(ROOM.s), left = items[it] || 0, price = SHOP_PRICE(it), can = Math.min(left, Math.floor(G.coins / price));
@@ -240,6 +241,7 @@ function roomFree(x, y) {
 function roomScale() { const cv = $('room'), fit = Math.max(2, Math.floor(Math.min(cv.width / (RW * T), (cv.height - 40) / (RH * T)))); return Math.max(2, Math.min(fit, Math.round(SC / DPR) + 1)); }
 function roomRender() {
   const R = ROOM; if (!R) return;
+  if (R.mus) return museumRoomRender();
   const cv = $('room'), dpr = 1; if (cv.width !== innerWidth || cv.height !== innerHeight) { cv.width = innerWidth; cv.height = innerHeight; }
   const x = cv.getContext('2d'), S = roomScale(), ox = Math.round((cv.width - RW * T * S) / 2), oy = Math.round((cv.height - RH * T * S) / 2) + 10;
   R.S = S; R.ox = ox; R.oy = oy; const SH = SHOPS[R.keep];

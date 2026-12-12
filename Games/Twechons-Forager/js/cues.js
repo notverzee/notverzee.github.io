@@ -5,7 +5,7 @@ const CUE_WORDS = {
   craft: 'Craft', fuser: 'Fuse', market: 'Trade', storage: 'Open', home: 'Visit', beacon: 'Check', power: 'Check',
   heartAltar: 'Offer a heart', altar: 'Make an offering', shrine: 'Use an orb', rod: 'Collect', bed: 'Sleep', chest: 'Open',
   shop: 'Go inside', notice: 'Read', enchant: 'Enchant', wandup: 'Upgrade', recycle: 'Recycle', bank: 'Bank', orders: 'Orders', trial: 'Challenge', arcade: 'Play', rune: 'Flip', brazier: 'Light', statue: 'Turn', bell: 'Ring', tablet: 'Play', dungeon: 'Enter', waystone: 'Travel',
-  witch: 'Visit', board: 'Read', sign: 'Read', dial: 'Turn', decor: 'Look',
+  witch: 'Visit', board: 'Read', sign: 'Read', dial: 'Turn', decor: 'Look', museum: 'Go inside',
 };
 function cueWord(s) {
   const kd = STRUCTS[s.k].kind;
@@ -25,6 +25,8 @@ function cueWord(s) {
 // how far you are from a building's nearest edge, in pixels
 function structGap(s) { const { w, h } = sz(s.k), x0 = s.tx * T, x1 = (s.tx + w) * T, y0 = s.ty * T, y1 = (s.ty + h) * T, px = G.p.x, py = G.p.y - 4; return Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(y0 - py, 0, py - y1)); }
 const structNear = s => structGap(s) < 30;
+// the same reach the click prompt uses (pointing at it, or it being the nearest thing)
+function cueReach(s) { const { w, h } = sz(s.k), cx = (s.tx + w / 2) * T, by = (s.ty + h) * T; return structNear(s) || Math.hypot(cx - G.p.x, Math.max(0, G.p.y - by, by - h * T - G.p.y)) < 44; }
 const cueTop = s => { const { h } = sz(s.k), base = (s.ty + h) * T; return base - Math.max(h * T, STALL[s.k] || Art.spr[sprKey(s)]?.height || h * T); };
 function pickCue(nearOnly) {
   if (!G || G.dg || buildMode || ui.mode || (!SET.cues && !nearOnly)) return null;
@@ -79,4 +81,13 @@ function drawCue() {
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffd23f';
   ctx.fillText(q.word, ix + iw + pad, y0 + h / 2 + 1);
   ctx.restore();
+}
+
+// use whatever the cue is pointing at (Enter, or a click on empty ground): walks over if needed, then talks/opens/enters
+function useCue() {
+  const c = pickCue(true); if (!c) return false;
+  if (c.npc) pending = { kind: 'npc', id: c.npc };
+  else if (c.s.k === 'plot' && c.s.crop && c.s.crop.g >= 1) pending = { kind: 'harvest', s: c.s };
+  else pending = { kind: 'struct', s: c.s };
+  walkTo = null; return true;
 }

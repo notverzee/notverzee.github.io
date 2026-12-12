@@ -225,6 +225,7 @@ function lifeInteract(s) {
   if (kd === 'enchant') { openStation('enchant', s); return true; }
   if (kd === 'arcade') { openStation('arcade', s); return true; }
   if (kd === 'wandup') { openStation('wandup', s); return true; }
+  if (kd === 'museum') { enterMuseum(s); return true; }
   if (MORE_UI[kd]) { openStation(kd, s); return true; }
   if (kd === 'totem') { toast('The Rain Totem keeps nearby plots watered.'); return true; }
   if (kd === 'magtower') { collectTower(s); return true; }

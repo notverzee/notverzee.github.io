@@ -102,8 +102,11 @@ function tsNextBiome() {
 function tsZoneAt(x) { let z = TS.zones[0]; for (const q of TS.zones) if (q.x <= x) z = q; return z; }
 const tsHash = n => ((n * 2654435761) >>> 0);
 function tsDress(B, now) {
-  const look = { skin: pickOf(B.cast), hat: pickOf(B.hat), face: pickOf(B.face), shirt: pickOf(B.shirt), back: pickOf(B.back) };
-  const bud = { skin: pickOf(B.buddy.filter(k => k !== look.skin)) || 'sticky' };
+  const pals = TS.pals.filter(p => !p.leaving).map(p => p.skin), castOk = B.cast.filter(k => !pals.includes(k));
+  const look = { skin: pickOf(castOk.length ? castOk : B.cast), hat: pickOf(B.hat), face: pickOf(B.face), shirt: pickOf(B.shirt), back: pickOf(B.back) };
+  const budOk = B.buddy.filter(k => k !== look.skin && !pals.includes(k));
+  const bud = { skin: pickOf(budOk.length ? budOk : B.buddy.filter(k => k !== look.skin)) || 'sticky' };
+  for (const p of TS.pals) if (p.skin === look.skin || p.skin === bud.skin) p.stay = 0; // a friend who'd be a twin heads off
   if (now) { Object.assign(hero, look); Object.assign(buddy, bud); return; }
   tsMorph(hero, look); setTimeout(() => tsMorph(buddy, bud), 180);
 }
@@ -170,7 +173,7 @@ function titleTick(dt) {
     if (f.F.c) { f.x -= 10 * dt; continue; } // walkers stroll towards the hero
     if (f.z <= 0 && f.t > 1.6) { f.t = 0; f.vz = 70; } const was = f.z; f.vz -= 220 * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z > 0) f.x -= 14 * dt; if (was > 0 && f.z <= 0) { f.land = .12; if (Math.abs(f.x - hero.x) < 160) tsSnd(S => S.tone(260 + Math.random() * 40, .06, 'sine', .03, .6)); } f.land = Math.max(0, (f.land || 0) - dt);
   }
-  if (Math.random() < dt * .06 && !hero.morph) { const cast = HB.cast.filter(k => k !== buddy.skin && k !== hero.skin); if (cast.length) tsMorph(hero, { skin: pickOf(cast) }); }
+  if (Math.random() < dt * .06 && !hero.morph) { const cast = HB.cast.filter(k => k !== buddy.skin && k !== hero.skin && !TS.pals.some(p => p.skin === k)); if (cast.length) tsMorph(hero, { skin: pickOf(cast) }); }
   tsMorphTick(hero, dt, gy); tsMorphTick(buddy, dt, gy);
   tsPalsTick(dt, HB, gy);
   // how far the view is through the border: everything in the sky blends smoothly between the two biomes
@@ -272,7 +275,8 @@ function tsPalsTick(dt, B, gy) {
   if (TSO.pals && TS.palT <= 0 && TS.pals.filter(p => !p.leaving).length < 2) {
     TS.palT = rand(10, 22);
     const taken = new Set([hero.skin, buddy.skin, ...TS.pals.map(p => p.skin)]), opts = [...B.cast, ...B.buddy, ...TS_FRIENDS].filter(k => !taken.has(k) && Chars.SKINS[k]);
-    if (opts.length) { tsSnd(S => [523, 784].forEach((f, i) => S.tone(f, .07, 'triangle', .03, 0, i * .08))); const fromBack = Math.random() < .6; TS.pals.push({ skin: pickOf(opts), x: fromBack ? TS.cam - 20 : TS.cam + 420, slot: TS.pals.length ? -66 : -46, stay: rand(14, 26), a: 0, dir: 1, ph: rand(0, 4), leaving: false, moving: true }); }
+    if (opts.length) { tsSnd(S => [523, 784].forEach((f, i) => S.tone(f, .07, 'triangle', .03, 0, i * .08))); const fromBack = Math.random() < .6; const used = TS.pals.filter(p => !p.leaving).map(p => p.slot), slot = [-48, -70, -92].find(v => !used.includes(v)) || -92;
+      TS.pals.push({ skin: pickOf(opts), x: fromBack ? TS.cam - 20 : TS.cam + 420, slot, stay: rand(14, 26), a: 0, dir: 1, ph: rand(0, 4), leaving: false, moving: true }); }
   } else if (TS.palT <= 0) TS.palT = 5;
   for (let i = TS.pals.length - 1; i >= 0; i--) {
     const p = TS.pals[i]; p.a = Math.min(1, p.a + dt * 2); p.stay -= dt;

@@ -142,7 +142,7 @@ function wheelHTML() {
   const stops = WHEEL.map(w => { const a0 = acc / tot * 360; acc += w[1]; return `${w[2]} ${a0}deg ${acc / tot * 360}deg`; }).join(',');
   acc = 0;
   const labels = WHEEL.map(w => { const mid = (acc + w[1] / 2) / tot * 360; acc += w[1]; return `<span style="transform:${mid <= 180 ? `rotate(${mid - 90}deg) translateX(58px)` : `rotate(${mid + 90}deg) translateX(-58px)`}">${w[0]}</span>`; }).join('');
-  const rot = MG.spin ? MG.spin.rot : MG.lastRot || 0;
+  const rot = MG.spin ? wheelAngle() : MG.lastRot || 0; // mid-spin redraws pick up where the wheel is now
   return `<div class="wheelwrap"><div class="wpin"></div><div class="wheel" id="mgWheel" style="background:conic-gradient(${stops});transform:rotate(${rot}deg)">${labels}</div></div>
     ${MG.result && MG.result.kind === 'wheel' ? `<div class="detail card mgres">${img('coin', 'hpic')}<div><b>${esc(MG.result.title)}</b><p class="does">${esc(MG.result.text)}</p></div></div><button class="pbtn wide" data-mgback="1">Back to the games</button>` : '<p class="sub">Spinning...</p>'}`;
 }
@@ -153,9 +153,9 @@ function wheelSpin() {
   for (let i = 0; i < WHEEL.length; i++) { r -= WHEEL[i][1]; if (r <= 0) { idx = i; break; } }
   let a0 = 0; for (let i = 0; i < idx; i++) a0 += WHEEL[i][1];
   const mid = (a0 + WHEEL[idx][1] * (.2 + Math.random() * .6)) / tot * 360; // somewhere inside the winning slice
-  MG.result = null; MG.spin = { rot: (MG.lastRot || 0) - ((MG.lastRot || 0) % 360) + 360 * 5 + (360 - mid), idx };
-  renderUI();
-  requestAnimationFrame(() => { const w = $('mgWheel'); if (w) { w.style.transition = 'transform 3.2s cubic-bezier(.17,.84,.3,1)'; w.style.transform = `rotate(${MG.spin.rot}deg)`; } });
+  const from = MG.lastRot || 0;
+  MG.result = null; MG.spin = { from, rot: from - (from % 360) + 360 * 5 + (360 - mid), idx, t0: performance.now(), dur: 3200 };
+  renderUI(); requestAnimationFrame(wheelAnim);
   const tick = setInterval(() => { if (MG.spin) Snd.click(); }, 160);
   setTimeout(() => {
     clearInterval(tick); const s = MG.spin; MG.spin = null; if (!s) return; MG.lastRot = s.rot;
@@ -164,6 +164,10 @@ function wheelSpin() {
     if (ui.mode === 'station' && ui.tab === 'arcade') renderUI();
   }, 3400);
 }
+
+// the spin is driven frame by frame (a CSS transition never ran: the wheel was drawn already at its end angle)
+function wheelAngle() { const s = MG.spin, p = Math.min(1, (performance.now() - s.t0) / s.dur); return s.from + (s.rot - s.from) * (1 - Math.pow(1 - p, 4)); }
+function wheelAnim() { if (!MG.spin) return; const w = $('mgWheel'); if (w) w.style.transform = `rotate(${wheelAngle()}deg)`; requestAnimationFrame(wheelAnim); }
 
 // ---------------- the building's picture, and clicks ----------------
 function mgInit() {

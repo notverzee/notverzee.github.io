@@ -169,7 +169,7 @@ function closeDrop() { $('drop').hidden = true; }
 function renderDrop() { $('drop').innerHTML = DROP.map(id => `<button class="dbtn" data-open="${id}" title="${MENUS[id][0]}${SET.keys[id] ? ` (${keyName(SET.keys[id])})` : ''}">${img(MENUS[id][1])}<span>${MENUS[id][0]}</span><kbd>${keyName(SET.keys[id])}</kbd>${id === 'skills' && G && G.sp ? `<i class="badge">${G.sp}</i>` : ''}</button>`).join(''); }
 // small pop-up windows on top of everything (quantities, the soundtrack, how to get something)
 const pop = { open: false };
-function openPop(title, html, kind) { $('popT').textContent = title; $('popB').innerHTML = html; $('pop').hidden = false; $('popVeil').hidden = false; pop.open = true; pop.kind = kind; Snd.click(); }
+function openPop(title, html, kind) { $('pop').dataset.kind = kind || ''; $('popT').textContent = title; $('popB').innerHTML = html; $('pop').hidden = false; $('popVeil').hidden = false; pop.open = true; pop.kind = kind; Snd.click(); }
 function closePop() { $('pop').hidden = true; $('popVeil').hidden = true; pop.open = false; pop.kind = null; }
 function openStation(kind, arg) { ui.mode = 'station'; ui.tab = kind; ui.arg = arg; ui.sel = null; $('win').hidden = false; $('win').classList.remove('pop'); void $('win').offsetWidth; $('win').classList.add('pop'); Snd.click(); renderUI(); }
 function closeUI() { hideTip(); closePop(); if (ui.mode) Snd.close(); ui.mode = null; ui.dirty = false; ui.arg = null; $('win').hidden = true; $('veil').hidden = true; $('win').classList.remove('menu'); }
@@ -259,9 +259,54 @@ function bagInfoHTML() {
     ${!isToolItem(sel) && have ? `<div class="bt dropbt"><span class="sub">Drop</span><button class="pbtn sm" data-drop="1">1</button>${have > 10 ? '<button class="pbtn sm" data-drop="10">10</button>' : ''}<button class="pbtn sm" data-drop="all">All</button></div>` : ''}</div>`;
 }
 bagInfoHTML.empty = () => '<div class="fb-info card empty"><div class="fb-icon">' + img('bag') + '</div><p class="sub">Tap an item or a piece of equipment to see what it does.</p></div>';
+// ---------------- the Build menu: a few big groups instead of eleven tabs, plus search, filters and sorting ----------------
+const BGROUPS = [
+  { id: 'all', name: 'All', icon: 'hammer', cats: null },
+  { id: 'craft', name: 'Crafting', icon: 's_furnace', cats: ['make', 'auto'] },
+  { id: 'farm', name: 'Farming', icon: 'wheat', cats: ['farm', 'weather'] },
+  { id: 'town', name: 'Town', icon: 'coin', cats: ['trade', 'home'] },
+  { id: 'fight', name: 'Magic & Defense', icon: 'sword_iron', cats: ['defense', 'magic'] },
+  { id: 'wonder', name: 'Wonders', icon: 'amethyst', cats: ['special', 'far'] },
+  { id: 'deco', name: 'Decor', icon: 'lantern', cats: ['deco'] },
+];
+const bview = () => (ui.bv = ui.bv || { g: 'all', q: '', afford: false, locked: false, sort: 'group' });
+function buildList() {
+  const v = bview(), g = BGROUPS.find(x => x.id === v.g) || BGROUPS[0], q = v.q.trim().toLowerCase();
+  const order = CATS.map(c => c.id);
+  let list = Object.entries(STRUCTS).filter(([, d]) => !d.hidden && order.includes(d.cat));
+  if (q) list = list.filter(([k, d]) => !(d.skill && !G.skills[d.skill]) && (d.name + ' ' + d.desc + ' ' + (CATS.find(c => c.id === d.cat) || {}).name).toLowerCase().includes(q)); // a search looks through every group
+  else if (g.cats) list = list.filter(([, d]) => g.cats.includes(d.cat));
+  if (v.locked) list = list.filter(([, d]) => !(d.skill && !G.skills[d.skill]));
+  if (v.afford) list = list.filter(([k, d]) => !(d.skill && !G.skills[d.skill]) && hasAll(costOf(k)));
+  const price = k => Object.entries(costOf(k)).reduce((a, [id, n]) => a + n * (ITEMS[id] ? ITEMS[id].sell || 1 : 1), 0);
+  if (v.sort === 'az') list.sort((a, b) => a[1].name.localeCompare(b[1].name));
+  else if (v.sort === 'cheap') list.sort((a, b) => price(a[0]) - price(b[0]));
+  else list.sort((a, b) => order.indexOf(a[1].cat) - order.indexOf(b[1].cat));
+  return list;
+}
+function buildListHTML() {
+  const list = buildList();
+  if (!list.length) return `<p class="sub bempty">Nothing matches. ${bview().q ? 'Try another word, or clear the search.' : 'Try turning off a filter.'}</p>`;
+  return list.map(([k, d]) => {
+    const locked = d.skill && !G.skills[d.skill];
+    if (locked) return `<div class="brow card locked"><div class="thumb">${img('s_' + k)}</div><div class="bi"><b>???</b><span class="need">${img('lock')} ${SKILLS[d.skill].name} skill</span></div></div>`;
+    const can = hasAll(costOf(k)), pin = G.pins.includes('s:' + k);
+    return `<div class="brow card${can ? ' can' : ''}"><div class="thumb" data-tip="s:${k}">${img('s_' + k)}</div><div class="bi"><b data-tip="s:${k}">${d.name}</b><div class="costs">${costHTML(costOf(k))}</div></div>
+      <div class="bbt"><button class="pbtn y sm" data-build="${k}" ${can ? '' : 'disabled'}>Place</button><button class="pbtn sm${pin ? ' y' : ''}" data-bpin="s:${k}" title="Show what it needs on screen">${pin ? 'Pinned' : 'Pin'}</button></div></div>`;
+  }).join('');
+}
+function buildHTML() {
+  const v = bview(), count = gid => { const g = BGROUPS.find(x => x.id === gid); return Object.values(STRUCTS).filter(d => !d.hidden && CATS.some(c => c.id === d.cat) && (!g.cats || g.cats.includes(d.cat))).length; };
+  return `<div class="btools"><input type="search" id="bSearch" placeholder="Search buildings..." value="${esc(v.q)}" autocomplete="off" aria-label="Search buildings">
+      <button class="pbtn sm${v.afford ? ' y' : ''}" data-bfilt="afford" title="Only show what you can build right now">Can build</button>
+      <button class="pbtn sm${v.locked ? ' y' : ''}" data-bfilt="locked" title="Hide buildings you haven't unlocked">Hide locked</button>
+      <select id="bSort" aria-label="Sort"><option value="group"${v.sort === 'group' ? ' selected' : ''}>By type</option><option value="az"${v.sort === 'az' ? ' selected' : ''}>A to Z</option><option value="cheap"${v.sort === 'cheap' ? ' selected' : ''}>Cheapest</option></select></div>
+    <div class="subtabs bgroups">${BGROUPS.map(g => `<button class="tab sm${v.g === g.id && !v.q ? ' on' : ''}" data-bgroup="${g.id}">${img(g.icon)}<span>${g.name}</span><em>${count(g.id)}</em></button>`).join('')}</div>
+    <div class="blist" id="bList">${buildListHTML()}</div>`;
+}
 function renderUI() {
   ui.dirty = false; ui.lastRender = nowS(); availCache = null; if (tipFor && !tipFor.isConnected) hideTip();
-  const tabKey = ui.mode + ui.tab + (ui.tab === 'build' ? ui.cat : '');
+  const tabKey = ui.mode + ui.tab + (ui.tab === 'build' ? (ui.bv ? ui.bv.g : '') : '');
   const fresh = ui.lastTab !== tabKey;
   if (fresh) { ui.lastTab = tabKey; requestAnimationFrame(() => { $('wBody').scrollTop = 0; }); }
   const body = $('wBody'); let title = '', h = '';
@@ -273,14 +318,7 @@ function renderUI() {
     h = bagHTML();
   } else if (t === 'build') {
     title = 'Build';
-    const list = Object.entries(STRUCTS).filter(([, d]) => d.cat === ui.cat && !d.hidden);
-    h = `<div class="subtabs">${CATS.map(c => `<button class="tab sm${ui.cat === c.id ? ' on' : ''}" data-cat="${c.id}">${img(c.icon)}<span>${c.name}</span></button>`).join('')}</div>
-      <div class="grid2">${list.map(([k, d]) => {
-      const locked = d.skill && !G.skills[d.skill];
-      if (locked) return `<div class="bcard card locked"><div class="thumb">${img('s_' + k)}</div><h3>???</h3><p>A building you have not discovered yet.</p><p class="need">${img('lock')} Learn the ${SKILLS[d.skill].name} skill</p></div>`;
-      return `<div class="bcard card"><div class="thumb" data-tip="s:${k}">${img('s_' + k)}</div><h3>${d.name}</h3><p>${d.desc}</p>
-          <div class="costs">${costHTML(costOf(k))}</div><div class="bt"><button class="pbtn y" data-build="${k}" ${hasAll(costOf(k)) ? '' : 'disabled'}>Place</button><button class="pbtn sm${G.pins.includes('s:' + k) ? ' y' : ''}" data-bpin="s:${k}" title="Show what it needs on screen">${G.pins.includes('s:' + k) ? 'Pinned' : 'Pin'}</button></div></div>`;
-    }).join('')}</div>`;
+    h = buildHTML();
   } else if (t === 'skills') {
     title = 'Skills';
     const left = Object.keys(SKILLS).filter(k => k !== 'origin' && !G.skills[k]).length;
@@ -446,10 +484,12 @@ function renderUI() {
     h = `<p class="sub">Fresh bounties are posted every morning (day ${G.day}). Deliver the items for coins and XP.</p><div class="list">${G.board.list.map((b, i) => `<div class="rcard card${b.done ? ' done' : ''}">${img(b.id, 'big')}<div class="ci"><b>${b.n} ${ITEMS[b.id].name}</b><div class="costs">${costHTML({ [b.id]: b.n })}</div><p class="sub">${img('coin', 'ic')}${b.coins} coins &middot; ${b.xp} XP</p></div>${b.done ? `<span class="ok">${img('check')} Done</span>` : `<button class="pbtn y" data-bounty="${i}" ${count(b.id) >= b.n ? '' : 'disabled'}>Deliver</button>`}</div>`).join('')}</div>
       <button class="link" data-demolish="1">Pick up Quest Board (full refund)</button>`;
   } else if (t === 'shrine') {
-    title = 'Ancient Shrine'; const o = SHRINE[G.shrine];
-    h = o ? `<div class="say card">The shrine hums. It wants an offering (${G.shrine + 1} of ${SHRINE.length}).</div><h3 class="mini-h">Offering</h3><div class="costs big">${costHTML(o.need)}</div>
-      <h3 class="mini-h">Relic</h3><div class="detail card"><img src="${rewardImg(o.reward)}" alt=""><div><b>${rewardName(o.reward)}</b><p>${rewardDesc(o.reward)}</p></div><button class="pbtn y" data-offer="1" ${hasAll(o.need) ? '' : 'disabled'}>Offer</button></div>`
-      : `<div class="say card">The shrine is quiet now. Every offering has been made.</div>`;
+    title = 'Ancient Shrine';
+    const f = ui.shf || 'all', SLOT = { hat: 'Hats', face: 'Faces', shirt: 'Shirts', back: 'Backs' };
+    const got = SHRINE.filter(shrineHas).length, list = SHRINE.map((o, i) => [o, i]).filter(([o]) => f === 'all' || (f === 'ready' ? !shrineHas(o) && hasAll(o.need) : f === 'new' ? !shrineHas(o) : o.reward[0] === f));
+    h = `<div class="say card">The shrine hums. Choose a relic and make its offering. You have ${got} of ${SHRINE.length} relics.</div>
+      <div class="subtabs">${[['all', 'All'], ['new', 'Not yet'], ['ready', 'Can offer'], ...Object.entries(SLOT)].map(([k, n]) => `<button class="tab sm${f === k ? ' on' : ''}" data-shf="${k}">${n}</button>`).join('')}</div>
+      <div class="list">${list.map(([o, i]) => { const has = shrineHas(o); return `<div class="rcard card${has ? ' done' : ''}"><img class="big" src="${rewardImg(o.reward)}" alt=""><div class="ci"><b>${rewardName(o.reward)} <span class="have">${SLOT[o.reward[0]].slice(0, -1)}</span></b>${has ? '<p class="ok">In your Wardrobe</p>' : `<div class="costs">${costHTML(o.need)}</div>`}</div>${has ? '' : `<button class="pbtn y" data-offer="${i}" ${hasAll(o.need) ? '' : 'disabled'}>Offer</button>`}</div>`; }).join('') || '<p class="sub">Nothing here right now.</p>'}</div>`;
     h += `<button class="link" data-demolish="1">Pick up Ancient Shrine (full refund)</button>`;
   } else if (t === 'treasures') {
     title = 'Treasures'; const sub = ui.tsub || 'treasures';
@@ -550,7 +590,7 @@ function howTo(type, id) {
   if (q) return { quest: q, text: `Finish the feat "${q.name}": ${q.goals.map(g => `${g[0].toLowerCase()} (${Math.min(g[2], g[1](G))}/${g[2]})`).join(', ')}.${q.req && !G.quests[q.req] ? ` It appears after "${QUESTS.find(x => x.id === q.req).name}".` : ''}` };
   for (const [nid, n] of Object.entries(NPCS)) { const i = n.quests.findIndex(x => x.reward[0] === type && x.reward[1] === id); if (i >= 0) return { text: `${G.npcs[nid] ? '' : `The ${n.name} has not visited yet: they come as your islands grow. `}Help the ${n.name}. It is their request ${i + 1} of ${n.quests.length}: bring ${need(n.quests[i].need)}.` }; }
   { const i = WITCH.quests.findIndex(x => x.reward[0] === type && x.reward[1] === id); if (i >= 0) return { text: `Help the Witch. Her hut is in your second Gloom Marsh land (west of the middle). Request ${i + 1} of 3: bring ${need(WITCH.quests[i].need)}.` }; }
-  { const i = SHRINE.findIndex(x => x.reward[0] === type && x.reward[1] === id); if (i >= 0) return { text: `Make offering ${i + 1} of ${SHRINE.length} at the Ancient Shrine (Build > Wonders): ${need(SHRINE[i].need)}.` }; }
+  { const i = SHRINE.findIndex(x => x.reward[0] === type && x.reward[1] === id); if (i >= 0) return { text: `Offer it at the Ancient Shrine (Build > Wonders): ${need(SHRINE[i].need)}.` }; }
   for (const [bk, b] of Object.entries(BOSSES)) if (type === 'boss' ? bk === id : b.reward.some(r => r[0] === type && r[1] === id)) return { text: `Defeat ${b.name}. Build the ${bk === 'gooKing' ? 'Goo Altar' : 'Shadow Altar'} (Build > Wonders) and offer ${need(bossOffer(bk))} to wake it.` };
   const PUZ = { runeRing: 'Solve the rune puzzle. Five rune stones appear in the first Gloom Marsh land you buy (west of the middle). Tapping one flips it and its neighbours: light all five.', emberHeart: 'Solve the brazier puzzle. Four braziers appear in the first Volcano land you buy (south of the middle). Light all four at once with 2 coal each.', frostCharm: 'Solve the statue puzzle. Four statues appear in the first Frozen North land you buy (north of the middle). Turn each one to face the middle.', sunCharm: 'Solve the bell puzzle. A tablet and four bells appear in the first Desert land you buy (east of the middle). Read the tablet, then ring the bells in the same order.', riftCompass: 'Solve the rift plate puzzle. Five plates appear in the first Voidland land you buy (the far south). Each lights up for a few seconds when you step on it: light all five at once.', jungleIdol: 'Solve the totem puzzle. Four totems and a sign appear in the first Grand Jungle land you buy (the far west). Tapping a totem turns it and its neighbours: match the colours on the sign.', starMap: 'Solve the planet puzzle. Four pillars and a star chart appear in the first Space land you buy (the far north). Tapping a pillar moves its planet and the next one: match the chart.', candyHeart: 'Solve the gumball puzzle. Four machines and a sign appear in the first Candyland land you buy (the far east). Tapping a machine changes it and nudges the one before it: match the sign.', stormHeart: `Survive every kind of natural disaster (they start once you own 3 lands): ${Object.entries(DISASTERS).map(([k, d]) => d.name + (G.stats.disType[k] ? ' (done)' : '')).join(', ')}.` };
   if (PUZ[id]) return { text: PUZ[id] };
@@ -705,6 +745,8 @@ function winClick(e) {
   if (d.title) { save(); location.reload(); return; }
   if (b.id === 'wClose') { closeUI(); return; }
   if (d.cat) { ui.cat = d.cat; Snd.click(); renderUI(); return; }
+  if (d.bgroup) { const v = bview(); v.g = d.bgroup; v.q = ''; Snd.click(); renderUI(); return; }
+  if (d.bfilt) { const v = bview(); v[d.bfilt] = !v[d.bfilt]; Snd.click(); renderUI(); return; }
   if (d.mtab) { ui.mtab = d.mtab; Snd.click(); renderUI(); return; }
   if (d.build) { buildMode = d.build; closeUI(); updateBuildBar(); return; }
   if (d.craft) { enqueue(ui.arg, d.craft, +(d.x || 1)); return; }
@@ -714,7 +756,8 @@ function winClick(e) {
   if (d.claim) { claimQuest(d.claim); return; }
   if (d.give) { npcGive(d.give); return; }
   if (d.bounty) { deliverBounty(+d.bounty); return; }
-  if (d.offer) { shrineOffer(); return; }
+  if (d.offer) { shrineOffer(+d.offer); return; }
+  if (d.shf) { ui.shf = d.shf; Snd.click(); renderUI(); return; }
   if (d.buyland) { buyLand(+d.buyland); if (ui.tab === 'buy') closeUI(); else { ui.sel = null; renderUI(); } return; }
   if (d.bagsort) { bagSort(); return; }
   if (d.pin) { pinHot(d.pin); return; }
@@ -977,3 +1020,9 @@ function skillIconsInit() {
     const key = 'sk_' + k; spr[key] = c; Art.urls[key] = c.toDataURL(); SKILLS[k].icon = key;
   }
 }
+
+// typing in the Build search only redraws the list, so the box keeps focus
+$('win').addEventListener('input', e => {
+  if (e.target.id === 'bSearch') { bview().q = e.target.value; $('bList').innerHTML = buildListHTML(); document.querySelectorAll('.bgroups .tab').forEach(b => b.classList.toggle('on', !bview().q && b.dataset.bgroup === bview().g)); }
+});
+$('win').addEventListener('change', e => { if (e.target.id === 'bSort') { bview().sort = e.target.value; $('bList').innerHTML = buildListHTML(); } });

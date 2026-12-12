@@ -115,9 +115,12 @@ function deliverBounty(i) {
 }
 
 // ---------------- shrine ----------------
-function shrineOffer() {
-  const o = SHRINE[G.shrine]; if (!o || !hasAll(o.need)) { Snd.err(); return; }
-  takeAll(o.need); G.shrine++; shake(3, .3);
+// any relic you don't have yet can be chosen; G.shrine counts how many offerings you've made
+const shrineHas = o => G.ward.items.includes(o.reward[1]);
+function shrineOffer(i) {
+  const o = SHRINE[i]; if (!o || shrineHas(o) || !hasAll(o.need)) { Snd.err(); return; }
+  takeAll(o.need); G.shrine = (G.shrine || 0) + 1; shake(3, .3);
+  const s = ui.arg; if (s) { const c = structCenter(s); for (let k = 0; k < 18; k++) puff(c.x, c.y - 14, k % 2 ? '#b884ff' : '#ffe27a', 50, .8, 2, -30); }
   grantReward(o.reward); save(); renderUI();
 }
 

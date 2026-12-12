@@ -167,6 +167,21 @@ body.wall #title{cursor:default;overflow:hidden}
 :root{--uiz:1}
 #hud,#bossbar,#saved,#sbx,#over,#toast,#banner,#buildbar,#pop,#win,#title .tcard,#reveal .rv-card,#tip{zoom:var(--uiz,1)}
 #bottom,#touch{zoom:max(var(--uiz,1),.7)}
+/* ---------- Build menu: search, filters, groups and compact rows ---------- */
+.btools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.btools input[type=search]{flex:1;min-width:160px;font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.15);border-radius:6px;padding:4px 8px;outline:none}
+.btools input[type=search]:focus{border-color:var(--gold)}
+.btools select{font:inherit;font-size:15px;color:var(--ink);background:#2a1a3e;border:2px solid rgba(255,255,255,.15);border-radius:6px;padding:3px 6px}
+.bgroups .tab em{font-style:normal;font-size:12px;color:var(--sub);margin-left:4px}
+.blist{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:5px}
+.brow{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;padding:4px 6px!important}
+.brow .thumb{width:44px;height:40px;display:grid;place-items:center}.brow .thumb img{max-width:44px;max-height:40px;width:auto;height:auto}
+.brow .bi{display:grid;gap:2px;min-width:0}.brow .bi b{font-size:15px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
+.brow .costs{gap:2px}.brow .costs .cost{font-size:13px}
+.brow .bbt{display:grid;gap:3px}.brow .bbt .pbtn{min-width:62px}
+.brow.locked .thumb img{filter:brightness(0);opacity:.4}.brow.locked .need{font-size:13px;color:var(--sub)}
+.brow.can{box-shadow:inset 3px 0 0 var(--good)}
+.bempty{grid-column:1/-1;text-align:center;padding:20px}
 </style>
 </head>
 <body>
@@ -384,6 +399,31 @@ img.ic{width:16px;height:16px;vertical-align:-3px}
 .lockimg{filter:brightness(0);opacity:.4}
 .mini-h{margin:10px 0 4px;font-size:15px;color:var(--sub)}
 .npcwrap{display:flex;gap:10px;align-items:stretch}
+/* Gooby's Museum */
+#pop[data-kind=mus]{width:min(720px,calc(94vw / var(--uiz, 1)))}
+#pop[data-kind=mus] #popB{overflow-y:auto}
+.mus-total{margin:8px 0}
+.mus-wings{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.mus-tab{display:flex;align-items:center;gap:4px;padding:3px 7px;font-size:12px}
+.mus-tab img{width:20px;height:20px;image-rendering:pixelated}
+.mus-tab em{font-style:normal;opacity:.8}
+.mus-tab.done em{color:#7bdc69;opacity:1}
+.mus-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
+.mus-head .mini-h{margin:0}
+.mus-prize{display:flex;align-items:center;gap:3px;flex:1}
+.mus-prize img{width:18px;height:18px;image-rendering:pixelated}
+.mus-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.mus-slot{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;text-align:center}
+.mus-slot img{width:32px;height:32px;image-rendering:pixelated}
+.mus-total{display:flex;align-items:center;gap:8px}.mus-total .pbar{flex:1;height:18px}
+.mus-slot b{font-size:11px;line-height:1.1;min-height:2.2em;display:flex;align-items:center}
+.mus-slot .pbar{width:100%;height:18px;margin:0}
+.mus-slot em{font-style:normal;font-size:11px}
+.mus-slot .pbtn{font-size:11px;padding:2px 6px}
+.mus-slot.full{outline:2px solid #7bdc69}
+.mus-slot.can{outline:2px solid #ffd23f}
+.mus-done{font-size:11px;color:#7bdc69}
+
 .port.big{width:84px;height:120px;flex:none;display:grid;place-items:center}.port.big img{width:72px;height:auto}
 .say{flex:1;font-size:15px;line-height:1.4;display:flex;align-items:center}
 .costs.big .cost{font-size:16px}.costs.big .cost img{width:26px;height:26px}
@@ -786,9 +826,9 @@ body.padmode{cursor:none}
 #splashBg{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
 #splash.out{background:transparent}
 .spl{position:relative;display:grid;justify-items:center;gap:clamp(8px,2vh,18px);margin-top:-12vh;pointer-events:none}
-.sgb{margin:0;font-size:clamp(26px,4.4vw,44px);letter-spacing:.12em;color:#fff;text-shadow:3px 3px 0 #120b18,-2px 0 0 #120b18,0 -2px 0 #120b18,6px 6px 0 #5b34c4;opacity:0;clip-path:inset(0 100% 0 0)}
+.sgb{margin:0;font-size:clamp(16px,min(4.4vw,6vh),48px);letter-spacing:.12em;color:#fff;text-shadow:3px 3px 0 #120b18,-2px 0 0 #120b18,0 -2px 0 #120b18,6px 6px 0 #5b34c4;opacity:0;clip-path:inset(0 100% 0 0)}
 #splash.s1 .sgb{opacity:1;clip-path:inset(0 0 0 0);transition:clip-path .55s steps(9),opacity .1s}
-.slogo{position:relative;width:min(560px,74vw);opacity:0;transform:translateY(-40px) scale(.7)}
+.slogo{position:relative;width:min(74vw,calc(50vh * 1.35),900px);opacity:0;transform:translateY(-40px) scale(.7)}
 .slogo img{display:block;width:100%;height:auto;filter:drop-shadow(0 0 3px #fff) drop-shadow(8px 8px 0 #5b34c4)}
 .slogo .g1,.slogo .g2{position:absolute;inset:0;opacity:0}
 #splash.s2 .slogo{opacity:1;animation:slogoIn .5s steps(7) forwards}
@@ -799,13 +839,13 @@ body.padmode{cursor:none}
 @keyframes sglitch1{0%{opacity:.85;clip-path:inset(18% 0 58% 0);transform:translateX(-14px);filter:drop-shadow(0 0 0 #2fd0ff) hue-rotate(0deg) brightness(1)}25%{clip-path:inset(62% 0 12% 0);transform:translateX(10px)}50%{clip-path:inset(40% 0 40% 0);transform:translateX(-6px)}75%{clip-path:inset(8% 0 80% 0);transform:translateX(5px)}100%{opacity:0}}
 @keyframes sglitch2{0%{opacity:.75;clip-path:inset(70% 0 8% 0);transform:translateX(12px)}25%{clip-path:inset(30% 0 50% 0);transform:translateX(-10px)}50%{clip-path:inset(82% 0 2% 0);transform:translateX(7px)}75%{clip-path:inset(46% 0 30% 0);transform:translateX(-4px)}100%{opacity:0}}
 #splash.s3 .slogo img.g0{animation:floaty 3s steps(8) infinite}
-.sskip{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;margin:0;text-align:center;font-size:15px;color:#e3d8f5;text-shadow:2px 2px 0 #120b18;opacity:0;pointer-events:none}
+.sskip{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;margin:0;text-align:center;font-size:clamp(12px,min(1.6vw,2.4vh),22px);color:#e3d8f5;text-shadow:2px 2px 0 #120b18;opacity:0;pointer-events:none}
 #splash.s3 .sskip{opacity:.8;animation:blink 1.4s steps(1) infinite}
 #splash.out .spl,#splash.out .sskip{transition:opacity .35s steps(4),transform .35s steps(4);opacity:0;transform:scale(1.15)}
 /* the title's own entrance waits until the splash is gone */
 #title.wait .tcard>*{animation:none;opacity:0}
 /* if the browser blocks sound until a click, the splash waits for one */
-.sgate{position:absolute;inset:auto 0 46%;margin:0;text-align:center;font-size:clamp(22px,3vw,30px);color:#fff;text-shadow:3px 3px 0 #5b34c4;display:none;animation:blink 1.2s steps(1) infinite;pointer-events:none}
+.sgate{position:absolute;inset:auto 0 46%;margin:0;text-align:center;font-size:clamp(16px,min(3vw,5vh),34px);color:#fff;text-shadow:3px 3px 0 #5b34c4;display:none;animation:blink 1.2s steps(1) infinite;pointer-events:none}
 #splash.gate .sgate{display:block}#splash.gate .spl,#splash.gate .sskip{visibility:hidden}
 /* on-screen touch controls */
 #touch{position:fixed;inset:0;z-index:12;pointer-events:none}
@@ -850,6 +890,7 @@ body.inroom #roomLeave{display:block}body.inroom #bottom,body.inroom #pins,body.
 <script src="js/life.js"></script>
 <script src="js/sandbox.js"></script>
 <script src="js/homes.js"></script>
+<script src="js/museum.js"></script>
 <script src="js/boost.js"></script>
 <script src="js/altar.js"></script>
 <script src="js/mapinfo.js"></script>

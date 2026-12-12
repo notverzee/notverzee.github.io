@@ -77,6 +77,17 @@ const Chars = (() => {
         s.line(8, 25, 10, 24, '#14101a'); } } },
     clint: { name: 'Clint', w: '#6b3a1e', s: '#552c14', tw: '#3a8aff', ts: '#2a6ad6', face: 'verzee', torso: true, hands: true, feet: true, hips: 1,
       hair: [[2, -2, 10, 1], [1, -1, 12, 3], [0, 1, 2, 4], [12, 1, 2, 2]] },
+    gooby: { name: 'Gooby', w: '#abff78', s: '#97ee61', face: 'none', noHead: 1, noLimbs: 1, blob: 1, feet: true, // drawn straight from Liam's sprite sheet
+      bmp: { pal: { l: '#c3ff9e', g: '#abff78', s: '#97ee61' }, front: [
+        '.....k..........', '....klk.........', '...klgk.........', '...kgk.kkkk.....', '..kkk.klllgkk...', '.klk.kgggggglk..', '.kkk.kgkkkggkk..',
+        '....kgkgggggglk.', '.kkkggkgkkggkkk.', '.ksgggkgkkggkkk.', '.ksggkkgkkggkkk.', '.ksgggggggggglk.', '.ksggkgggggkglk.', '..ksggkkkkkggk..',
+        '..ksgggggggggk..', '...kksssssskk...', '.....kkkkkk.....', '......kggk......', '.....ksgglk.....', '....kksgglkkk...', '...k..kglk...kk.',
+        '.kk....kk....kk.', '.kk.............'],
+        back: [ // Liam's back view
+        '.....k..........', '....klk.........', '...klgk.........', '...kgk.kkkk.....', '..kkk.klllgkk...', '.klk.kgggggglk..', '.kkk.kgggggglk..',
+        '....kgggggggglk.', '.kkkggggggggglk.', '.ksgggggggggglk.', '.ksgggggggggglk.', '.ksgggggggggglk.', '.ksgggggggggglk.', '..ksgggggggggk..',
+        '..ksgggggggggk..', '...kksssssskk...', '.....kkkkkk.....', '......kggk......', '.....ksgglk.....', '....kksgglkkk...', '...k..kglk...kk.',
+        '.kk....kk....kk.', '.kk.............'] } },
     kirb: { name: 'Kirb', w: '#f07cf0', s: '#d65ed6', face: 'none', noHead: 1, noLimbs: 1, noLegs: 1, torso: false, hatDY: 0,
       over: { body: 1, draw(s, back, f) { const b = [0, 1, 0, -1][f % 4] || 0;
         s.r(5, 19, 8, 8, '#f07cf0'); s.r(5, 25, 8, 2, '#d65ed6'); if (!back) { s.r(6, 20, 2, 4, '#14101a'); s.r(10, 20, 2, 4, '#14101a'); s.p(7, 20, '#ffffff'); s.p(11, 20, '#ffffff'); }
@@ -162,6 +173,34 @@ const Chars = (() => {
     batwings: { name: 'Bat Wings', slot: 'back', draw(s) { for (const d of [-1, 1]) { const cx = d < 0 ? 5 : 12; s.poly([[cx, 23], [cx + d * 7, 19], [cx + d * 6, 23], [cx + d * 7, 26], [cx + d * 3, 25]], '#3d2a5a'); s.line(cx, 23, cx + d * 6, 20, '#6a4a9a'); } } },
     jetpack: { name: 'Meteor Jetpack', slot: 'back', draw(s, back) { const xs = back ? [5, 10] : [3, 13]; for (const x of xs) { s.r(x, 22, 3, 7, '#aeb3c2'); s.r(x, 22, 3, 1, '#eef0f6'); s.r(x, 29, 3, 1, '#4a4d5e'); s.p(x + 1, 30, '#ff7a2e'); s.p(x + 1, 31, '#ffd23f'); } } },
     banner: { name: 'Twechon Flag', slot: 'back', draw(s) { s.r(13, 10, 1, 20, '#7a4a28'); s.r(14, 10, 6, 5, '#5b34c4'); s.r(14, 10, 6, 1, '#7a52e6'); s.p(16, 12, '#ffd23f'); } },
+    // the Ancient Shrine's relics
+    strawHat: { name: 'Straw Hat', slot: 'hat', draw(s) { s.ell(8, 2.5, 10.6, 2, '#c99a3e'); s.ell(8, 2, 10, 1.6, '#e8c26a'); s.ell(8, 0, 6, 3, '#e8c26a'); s.ell(7, -1, 3.4, 1.2, '#f6dc96'); s.r(2, 1, 12, 1, '#e8455a'); } },
+    pirateHat: { name: 'Pirate Hat', slot: 'hat', draw(s) { s.poly([[-2, 2], [18, 2], [14, -3], [8, -1], [2, -3]], '#2a2433'); s.r(0, 1, 16, 1, '#ffd23f'); s.disc(8, -1, 1.6, '#ffffff'); s.p(7, -1, '#2a2433'); s.p(9, -1, '#2a2433'); } },
+    mushroomCap: { name: 'Mushroom Cap', slot: 'hat', draw(s) { s.ell(8, 1, 10, 5, '#e8455a'); s.ell(7, -1, 6, 2.4, '#ff7a8c'); s.r(-1, 2, 18, 2, '#f0e6d2'); for (const [x, y] of [[3, -1], [8, -3], [13, 0], [6, 1]]) s.disc(x, y, 1.2, '#ffffff'); } },
+    frogHat: { name: 'Frog Hat', slot: 'hat', draw(s) { s.ell(8, 2, 8.6, 4.6, '#4fbf5a'); s.ell(7, 1, 6, 2.6, '#7bdc69'); for (const x of [3, 13]) { s.disc(x, -3, 2.6, '#4fbf5a'); s.disc(x, -3, 1.6, '#ffffff'); s.p(x, -3, '#1a1226'); } s.r(5, 3, 6, 1, '#e8455a'); } },
+    knightHelm: { name: 'Knight Helm', slot: 'hat', draw(s, back) { s.ell(8, 3, 8.6, 6, '#9aa0b3'); s.ell(7, 1, 5, 3, '#c3c7d6'); if (!back) { s.r(3, 5, 11, 1, '#4a4d5e'); s.r(3, 7, 11, 1, '#4a4d5e'); } s.poly([[8, -3], [11, -9], [13, -5]], '#e8455a'); s.poly([[8, -3], [10, -8], [11, -4]], '#ff7a8c'); } },
+    frostHat: { name: 'Frosty Hat', slot: 'hat', draw(s) { s.poly([[1, 2], [15, 2], [12, -6], [17, -4]], '#e8455a'); s.poly([[1, 2], [8, 2], [11, -5]], '#ff5b6e'); s.r(0, 1, 16, 3, '#ffffff'); s.disc(17, -4, 2, '#ffffff'); } },
+    beret: { name: 'Painter Beret', slot: 'hat', draw(s) { s.ell(7, 1, 9, 3.4, '#8a2a4a'); s.ell(6, 0, 6, 2, '#b84a6e'); s.r(7, -3, 1, 2, '#8a2a4a'); s.r(0, 3, 15, 1, '#5e1a32'); } },
+    crystalTiara: { name: 'Crystal Tiara', slot: 'hat', draw(s) { s.r(1, 2, 14, 1, '#c3c7d6'); for (const [x, h, c] of [[3, 3, '#8fe6fb'], [8, 6, '#b884ff'], [13, 3, '#8fe6fb'], [5, 2, '#ff9ad0'], [11, 2, '#ff9ad0']]) { s.poly([[x - 1.5, 2], [x + 1.5, 2], [x, 2 - h]], c); s.p(x, 1 - Math.floor(h / 2), '#ffffff'); } } },
+    sprout: { name: 'Little Sprout', slot: 'hat', draw(s) { s.r(8, -4, 1, 6, '#3c9a3e'); s.poly([[8, -3], [3, -7], [4, -3]], '#7bdc69'); s.poly([[9, -4], [14, -8], [13, -4]], '#5fae6a'); s.p(5, -5, '#b8f0a8'); } },
+    // faces
+    eyepatch: { name: 'Eye Patch', slot: 'face', front: true, own: 1, draw(s) { s.line(2, 3, 14, 8, '#2a2433'); s.r(9, 5, 4, 3, '#2a2433'); s.p(10, 5, '#4a4458'); } },
+    monocle: { name: 'Monocle', slot: 'face', front: true, own: 1, draw(s) { s.disc(11.5, 6.5, 2.3, '#ffd23f'); s.disc(11.5, 6.5, 1.4, '#c8f1fb'); s.p(11, 6, '#ffffff'); s.r(13, 8, 1, 6, '#ffd23f'); } },
+    blush: { name: 'Rosy Cheeks', slot: 'face', front: true, own: 1, draw(s) { s.x.globalAlpha = .75; s.r(4, 9, 3, 1, '#ff7a9a'); s.r(12, 9, 3, 1, '#ff7a9a'); s.x.globalAlpha = 1; } },
+    clownNose: { name: 'Clown Nose', slot: 'face', front: true, own: 1, draw(s) { s.disc(10, 8, 1.8, '#e8455a'); s.p(9, 7, '#ff9aa6'); } },
+    heroMask: { name: 'Hero Mask', slot: 'face', front: true, own: 1, draw(s) { s.r(4, 5, 12, 3, '#2a1a50'); s.r(4, 5, 12, 1, '#5b34c4'); s.r(7, 6, 2, 1, '#ffffff'); s.r(11, 6, 2, 1, '#ffffff'); s.p(3, 6, '#2a1a50'); s.p(2, 7, '#2a1a50'); } },
+    // shirts
+    flannel: { name: 'Flannel Shirt', slot: 'shirt', draw(s) { shirt(s, '#c22f45', '#8a1a2a', true); s.r(6, 25, 6, 1, '#2a2433'); s.r(8, 23, 1, 5, '#2a2433'); s.p(11, 24, '#2a2433'); } },
+    tuxedo: { name: 'Tuxedo', slot: 'shirt', draw(s, back) { shirt(s, '#2a2433', '#1a1226', true); if (!back) { s.r(8, 23, 2, 4, '#ffffff'); s.r(8, 23, 2, 1, '#e8455a'); s.p(9, 25, '#2a2433'); } } },
+    raincoat: { name: 'Raincoat', slot: 'shirt', draw(s, back) { shirt(s, '#ffd23f', '#e0a800', true); s.r(6, 27, 6, 1, '#ffd23f'); if (!back) { s.p(9, 24, '#6b4129'); s.p(9, 26, '#6b4129'); } } },
+    goldArmor: { name: 'Golden Armor', slot: 'shirt', draw(s) { shirt(s, '#ffd23f', '#c98a12', true); s.r(7, 24, 4, 1, '#fff08a'); s.p(9, 26, '#e8455a'); s.r(6, 27, 6, 1, '#c98a12'); } },
+    pajamas: { name: 'Star Pajamas', slot: 'shirt', draw(s) { shirt(s, '#4f7ad8', '#2f4ea6', true); s.p(7, 24, '#ffd23f'); s.p(10, 26, '#ffd23f'); s.p(11, 24, '#ffffff'); s.p(6, 26, '#ffffff'); } },
+    // backs
+    butterflyWings: { name: 'Butterfly Wings', slot: 'back', draw(s) { for (const d of [-1, 1]) { const cx = d < 0 ? 5 : 12; s.poly([[cx, 23], [cx + d * 7, 17], [cx + d * 8, 22]], '#ff9ad0'); s.poly([[cx, 25], [cx + d * 6, 26], [cx + d * 3, 30]], '#9b7bff'); s.p(cx + d * 5, 20, '#ffffff'); s.p(cx + d * 4, 27, '#ffd23f'); } } },
+    dragonWings: { name: 'Dragon Wings', slot: 'back', draw(s) { for (const d of [-1, 1]) { const cx = d < 0 ? 5 : 12; s.poly([[cx, 23], [cx + d * 9, 15], [cx + d * 8, 21], [cx + d * 9, 26], [cx + d * 4, 26]], '#c0402a'); s.line(cx, 23, cx + d * 9, 15, '#7a2418'); s.line(cx + d * 4, 21, cx + d * 8, 21, '#7a2418'); s.p(cx + d * 9, 15, '#ffd23f'); } } },
+    guitar: { name: 'Guitar', slot: 'back', draw(s) { s.line(4, 16, 13, 30, '#6b4129'); s.ell(13, 28, 3.6, 3, '#e07a2e'); s.ell(12, 26, 2.6, 2.2, '#e07a2e'); s.disc(12.5, 27, 1, '#3a2433'); s.r(3, 14, 3, 3, '#3a2433'); } },
+    turtleShell: { name: 'Turtle Shell', slot: 'back', draw(s, back) { if (back) { s.ell(9, 26, 6.4, 5, '#3c9a3e'); s.ell(9, 25, 4.4, 3.4, '#5fae6a'); s.r(7, 24, 4, 3, '#3c9a3e'); s.p(9, 23, '#7bdc69'); } else { s.r(3, 23, 2, 6, '#3c9a3e'); s.r(13, 23, 2, 6, '#3c9a3e'); } } },
+    quiverBack: { name: 'Archer Quiver', slot: 'back', draw(s, back) { const x = back ? 7 : 12; s.r(x, 19, 4, 10, '#8a5a3c'); s.r(x, 19, 4, 1, '#b07a52'); for (const [dx, c] of [[0, '#e8455a'], [2, '#ffd23f'], [3, '#4fb0ea']]) { s.r(x + dx, 15, 1, 4, '#c4844d'); s.p(x + dx, 14, c); } } },
     emberband: { name: 'Ember Circlet', slot: 'hat', draw(s) { s.r(0, 2, 16, 2, '#7a2e20'); s.r(0, 2, 16, 1, '#c4553c'); for (const x of [3, 8, 13]) { s.poly([[x - 1.5, 2], [x + 1.5, 2], [x, -2]], '#ff7a2e'); s.p(x, 0, '#ffe27a'); } } },
   };
 
@@ -204,6 +243,7 @@ const Chars = (() => {
       line(A, 8, 23, 8, 27, KK);
       line(A, 8, 27, L.a[3] - 1, 31 - (L.upA ? 1 : 0), KK); line(A, 9, 27, L.b[3] + 1, 31 - (L.upB ? 1 : 0), KK);
     }
+    if (S.bmp) grid(A, back ? S.bmp.back : S.bmp.front, 1, 6, Object.assign({ k: KK }, S.bmp.pal)); // a whole sprite from a drawing (head, arms and hands); the legs still walk
     if (!S.noHead) grid(A, HEAD, HX, HY + (S.headDY || 0), pal);
     if (S.seam) line(A, 9, 23, 8, 27, K);
     if (S.hair) for (const [x, y, w, h] of S.hair) A.r(HX + x, HY + y, w, h, K);

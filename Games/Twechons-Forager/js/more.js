@@ -191,9 +191,9 @@ function trialTick(dt) {
 // ---------------- shared hooks ----------------
 const MORE_UI = { recycle: ['Recycler', recycleHTML], bank: ['Bank', bankHTML], orders: ['Order Board', ordersHTML], trial: ['Challenge Shrine', trialHTML] };
 function moreEnsure(g) {
-  g.bank = g.bank || { c: 0 }; g.orders = g.orders || { day: -1, list: [] };
+  g.bank = g.bank || { c: 0 }; g.orders = g.orders || { day: -1, list: [] }; if (typeof museumEnsure === 'function') museumEnsure(g);
 }
-function moreTick(dt) { bankTick(); trialTick(dt); }
+function moreTick(dt) { bankTick(); trialTick(dt); if (typeof museumTick === 'function') museumTick(dt); }
 function moreArt() {
   const { mk, outline, spr, urls } = Art;
   const reg = (k, s, icon) => { outline(s); spr[k] = s.c; urls['s_' + k] = s.c.toDataURL(); if (icon) { spr['i_' + k] = s.c; urls[k] = urls['s_' + k]; } };
@@ -221,7 +221,7 @@ function moreArt() {
   c = mk(14, 14, 0); c.r(4, 3, 6, 2, '#c3c7d6'); c.r(3, 5, 8, 8, '#fff3c4'); c.r(3, 9, 8, 4, '#ffd23f'); c.p(5, 7, '#ffffff'); c.r(4, 2, 6, 1, '#e8455a'); outline(c); spr.i_royalJelly = c.c; urls.royalJelly = c.c.toDataURL();
 }
 function moreInit() {
-  moreArt(); if (typeof skillIconsInit === 'function') skillIconsInit();
+  moreArt(); if (typeof skillIconsInit === 'function') skillIconsInit(); if (typeof museumInit === 'function') museumInit();
   $('win').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.recy) { const [id, w] = d.recy.split(':'); recycleDo(id, w); }

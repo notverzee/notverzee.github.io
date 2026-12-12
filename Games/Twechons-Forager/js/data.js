@@ -777,10 +777,35 @@ const DATA = (() => {
     ],
     shop: [['potHeal', 45], ['scRecall', 60], ['potSwift', 70], ['spiritOrb', 600]],
   };
+  // every relic the shrine can give; pick any one you like and make its offering
   const SHRINE = [
     { need: { amethyst: 8, crystal: 8, goldBar: 5 }, reward: ['face', 'goggles'] },
     { need: { voidBar: 4, obsidian: 20, silverBar: 10 }, reward: ['hat', 'chef'] },
     { need: { voidBar: 12, amethyst: 20, pottery: 10 }, reward: ['hat', 'halo'] },
+    { need: { wheat: 40, cotton: 20, goldBar: 3 }, reward: ['hat', 'strawHat'] },
+    { need: { wood: 120, coal: 30, silverBar: 4 }, reward: ['hat', 'pirateHat'] },
+    { need: { mushroom: 25, glowcap: 15, berries: 30 }, reward: ['hat', 'mushroomCap'] },
+    { need: { vine: 25, emerald: 4, egg: 15 }, reward: ['hat', 'frogHat'] },
+    { need: { ironBar: 30, silverBar: 8, obsidian: 10 }, reward: ['hat', 'knightHelm'] },
+    { need: { frostShard: 20, wool: 20, cloth: 10 }, reward: ['hat', 'frostHat'] },
+    { need: { cloth: 15, flower: 30, glass: 10 }, reward: ['hat', 'beret'] },
+    { need: { crystal: 20, amethyst: 15, moonstone: 6 }, reward: ['hat', 'crystalTiara'] },
+    { need: { seedWheat: 30, flower: 20, honey: 10 }, reward: ['hat', 'sprout'] },
+    { need: { cloth: 8, bones: 30, coal: 20 }, reward: ['face', 'eyepatch'] },
+    { need: { goldBar: 10, glass: 15, silverBar: 6 }, reward: ['face', 'monocle'] },
+    { need: { berries: 50, flower: 25, honey: 8 }, reward: ['face', 'blush'] },
+    { need: { pumpkin: 15, lollipop: 6, gumdrop: 10 }, reward: ['face', 'clownNose'] },
+    { need: { shadowEssence: 15, cloth: 10, voidShard: 6 }, reward: ['face', 'heroMask'] },
+    { need: { wool: 25, cloth: 15, wood: 80 }, reward: ['shirt', 'flannel'] },
+    { need: { cloth: 30, silverBar: 10, pottery: 8 }, reward: ['shirt', 'tuxedo'] },
+    { need: { cotton: 30, cactusFruit: 15, sand: 40 }, reward: ['shirt', 'raincoat'] },
+    { need: { goldBar: 30, ember: 15, obsidian: 15 }, reward: ['shirt', 'goldArmor'] },
+    { need: { wool: 30, stardust: 10, moonstone: 4 }, reward: ['shirt', 'pajamas'] },
+    { need: { flower: 40, honey: 15, emerald: 3 }, reward: ['back', 'butterflyWings'] },
+    { need: { ember: 30, obsidian: 25, voidBar: 6 }, reward: ['back', 'dragonWings'] },
+    { need: { wood: 100, thread: 15, goldBar: 6 }, reward: ['back', 'guitar'] },
+    { need: { stone: 150, vine: 20, emerald: 5 }, reward: ['back', 'turtleShell'] },
+    { need: { wood: 80, copperBar: 15, ironBar: 15 }, reward: ['back', 'quiverBack'] },
   ];
   // items the Quest Board may ask for, with the number of lands you need before it can appear
   const BOUNTY = [['wood', 0, 20, 50], ['stone', 0, 20, 45], ['coal', 0, 8, 20], ['ironBar', 0, 5, 12], ['brick', 0, 6, 15], ['bread', 0, 3, 8], ['cloth', 0, 3, 6], ['goldBar', 2, 3, 8], ['clay', 2, 10, 25], ['copperBar', 3, 5, 12], ['mushroom', 4, 6, 15], ['silverBar', 5, 3, 8], ['pottery', 5, 2, 5], ['amethyst', 7, 2, 5], ['obsidian', 9, 4, 10], ['voidBar', 12, 1, 3], ['bones', 2, 6, 15], ['goo', 2, 8, 20], ['ember', 4, 3, 8], ['shadeShard', 6, 2, 5], ['shadowEssence', 6, 2, 6]];
