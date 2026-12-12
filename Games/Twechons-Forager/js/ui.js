@@ -374,6 +374,7 @@ function renderUI() {
     const comfort = `<section class="card"><h3>${img('gear')} Comfort</h3>
         <div class="trow wrapr"><span>Touch controls<br><small class="sub">joystick and buttons on screen${SET.touchCtl === 'auto' ? (isTouch ? ' (on: touch screen found)' : ' (off: no touch screen)') : ''}</small></span><div class="seg">${[['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(([v, l]) => `<button class="pbtn${SET.touchCtl === v ? ' y' : ''}" data-touchctl="${v}">${l}</button>`).join('')}</div></div>
         ${TOGS.map(([k, l]) => `<div class="trow"><span>${l}</span>${tog(k, SET[k])}</div>`).join('')}
+        <div class="trow"><span>Menu and HUD size<br><small class="sub">auto-fits the screen; nudge it bigger or smaller</small></span><input type="range" min="0.7" max="1.3" step="0.1" value="${SET.uiSize || 1}" data-uisize="1" aria-label="Menu and HUD size"><b id="v_uisize">${Math.round((SET.uiSize || 1) * 100)}%</b></div>
         <div class="trow"><span>Camera zoom (- and = keys)</span><input type="range" min="-2" max="3" step="1" value="${SET.zoom || 0}" data-zoom="1" aria-label="Camera zoom"><b id="v_zoom">${ZOOM_NAMES[(SET.zoom || 0) + 2]}</b></div></section>`;
     const controls = `<section class="card setkeys"><h3>${img('hammer')} Controls</h3><p class="sub">Tap a key to change it. Arrow keys always move, 1 to 0 use the hotbar, the mouse wheel swaps tools, and Esc opens the menu.</p>
         <div class="keys2">${ACTS.map(([a, l]) => `<div class="trow"><span>${l}</span><button class="pbtn key${rebinding === a ? ' y' : ''}" data-rebind="${a}">${rebinding === a ? 'Press a key...' : keyName(SET.keys[a])}</button></div>`).join('')}</div>
@@ -787,6 +788,7 @@ function uiTick(dt) {
 // live volume sliders (no re-render while dragging)
 const ZOOM_NAMES = ['Far out', 'Wide', 'Normal', 'Close', 'Closer', 'Very close'];
 $('win').addEventListener('input', e => {
+  if (e.target.dataset.uisize) { SET.uiSize = +e.target.value; $('v_uisize').textContent = Math.round(SET.uiSize * 100) + '%'; saveSettings(); applyUiScale(); return; }
   if (e.target.dataset.zoom) { SET.zoom = +e.target.value; $('v_zoom').textContent = ZOOM_NAMES[SET.zoom + 2]; saveSettings(); resize(); return; }
   const k = e.target.dataset.vol; if (!k) return;
   SET[k] = e.target.value / 100; $('v_' + k).textContent = e.target.value + '%'; saveSettings();
@@ -853,7 +855,7 @@ function showTip(el, x, y) {
   if (tipFor !== el) { tipEl.innerHTML = html; tipFor = el; }
   tipEl.hidden = false;
   const r = tipEl.getBoundingClientRect(), px = Math.min(x + 16, innerWidth - r.width - 8), py = y + 18 + r.height > innerHeight ? y - r.height - 12 : y + 18;
-  tipEl.style.left = Math.max(8, px) + 'px'; tipEl.style.top = Math.max(8, py) + 'px';
+  tipEl.style.left = Math.max(8, px) / UIZ + 'px'; tipEl.style.top = Math.max(8, py) / UIZ + 'px'; // the tooltip is drawn at the UI scale
 }
 function hideTip() { tipEl.hidden = true; tipFor = null; }
 addEventListener('pointermove', e => {

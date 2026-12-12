@@ -1,5 +1,13 @@
 // Twechon Isles — boot and main loop.
+// how big the menus and HUD are drawn: full size on big screens, smaller on phones and small windows so everything fits
+let UIZ = 1;
+function applyUiScale() {
+  const auto = Math.min(1, innerWidth / 1100, innerHeight / 600);
+  UIZ = Math.round(Math.max(.45, Math.min(1.5, auto * (SET.uiSize || 1))) * 1000) / 1000;
+  document.documentElement.style.setProperty('--uiz', UIZ);
+}
 function resize() {
+  applyUiScale();
   DPR = Math.min(window.devicePixelRatio || 1, 3);
   W = cv.width = Math.round(innerWidth * DPR); H = cv.height = Math.round(innerHeight * DPR);
   const base = Math.max(2, Math.round(Math.min(H / (T * 15), W / (T * 16))));

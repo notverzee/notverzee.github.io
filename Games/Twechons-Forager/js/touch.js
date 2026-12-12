@@ -29,7 +29,8 @@ const TC = { stick: null, act: null, near: null };
   function moveStick(e) {
     const r = st.getBoundingClientRect(), R = r.width / 2, dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R), d = Math.hypot(dx, dy), m = Math.min(d, R * .6);
     const nx = d ? dx / d : 0, ny = d ? dy / d : 0;
-    knob.style.transform = `translate(${Math.round(nx * m)}px,${Math.round(ny * m)}px)`;
+    const kz = parseFloat(getComputedStyle($('touch')).zoom) || 1; // the controls are drawn at the UI scale
+    knob.style.transform = `translate(${Math.round(nx * m / kz)}px,${Math.round(ny * m / kz)}px)`;
     if (d < R * .18) setDir(0, 0); else setDir(nx, ny);
   }
   // the big button: same as holding Space

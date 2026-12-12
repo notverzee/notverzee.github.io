@@ -72,12 +72,13 @@ function mapHover(e) {
   const html = mapInfoAt(tx, ty); if (!html) { tip.hidden = true; return; }
   if (tip.dataset.k !== tx + ',' + ty) { tip.innerHTML = html; tip.dataset.k = tx + ',' + ty; }
   tip.hidden = false;
-  const m = mini.getBoundingClientRect(), x = e.clientX - m.left, y = e.clientY - m.top;
+  // screen pixels -> the window's own (UI-scaled) pixels, measured from inside the map box's border
+  const m0 = mini.getBoundingClientRect(), m = { left: m0.left + mini.clientLeft * UIZ, top: m0.top + mini.clientTop * UIZ, width: mini.clientWidth, height: mini.clientHeight }, x = (e.clientX - m.left) / UIZ, y = (e.clientY - m.top) / UIZ;
   tip.style.left = Math.min(x + 14, m.width - tip.offsetWidth - 4) + 'px';
   tip.style.top = (y + 16 + tip.offsetHeight > m.height ? y - tip.offsetHeight - 10 : y + 16) + 'px';
   // highlight the tile under the pointer
   const hl = document.getElementById('mapHl');
-  if (hl) { hl.hidden = false; hl.style.left = (r.left - m.left + tx / WT * r.width) + 'px'; hl.style.top = (r.top - m.top + ty / HT * r.height) + 'px'; hl.style.width = hl.style.height = (r.width / WT) + 'px'; }
+  if (hl) { hl.hidden = false; hl.style.left = (r.left - m.left + tx / WT * r.width) / UIZ + 'px'; hl.style.top = (r.top - m.top + ty / HT * r.height) / UIZ + 'px'; hl.style.width = hl.style.height = (r.width / WT / UIZ) + 'px'; }
 }
 $('win').addEventListener('pointermove', mapHover);
 $('win').addEventListener('pointerleave', () => { const t = document.getElementById('mapTip'); if (t) t.hidden = true; });
@@ -111,7 +112,7 @@ function mapZoomBy(d) { Snd.click(); if (!d) { ui.mapView = { z: 1, x: 0, y: 0 }
 $('win').addEventListener('wheel', e => {
   const box = e.target.closest && e.target.closest('.mview'); if (!box) return;
   e.preventDefault(); const r = box.getBoundingClientRect();
-  mapZoomTo((ui.mapView?.z || 1) * (e.deltaY < 0 ? 1.25 : 1 / 1.25), e.clientX - r.left, e.clientY - r.top);
+  mapZoomTo((ui.mapView?.z || 1) * (e.deltaY < 0 ? 1.25 : 1 / 1.25), (e.clientX - r.left) / UIZ, (e.clientY - r.top) / UIZ);
 }, { passive: false });
 let mapDrag = null;
 $('win').addEventListener('pointerdown', e => {
@@ -120,7 +121,7 @@ $('win').addEventListener('pointerdown', e => {
 });
 addEventListener('pointermove', e => {
   if (!mapDrag) return;
-  const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
+  const dx = (e.clientX - mapDrag.x) / UIZ, dy = (e.clientY - mapDrag.y) / UIZ;
   if (!mapDrag.moved && Math.hypot(dx, dy) < 5) return;
   mapDrag.moved = true; ui.mapView.x = mapDrag.vx + dx; ui.mapView.y = mapDrag.vy + dy; applyMapView();
   const box = document.querySelector('.mview'); if (box) box.classList.add('dragging');
