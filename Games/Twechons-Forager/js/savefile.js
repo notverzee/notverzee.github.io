@@ -59,6 +59,7 @@ async function openExport(i) {
 async function exportDownload() {
   const name = exportName();
   try {
+    if (window.AndroidApp) { AndroidApp.shareFile(name, ex.text); refreshExport('Choose where to save or send ' + name + '.'); return; } // in the Android app: the phone's share sheet
     if (inArtifact()) { if (!saveDL) return; await saveDL.save({ filename: name, data: ex.text }); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ex.text], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
     refreshExport('Save file downloaded: ' + name);
@@ -69,6 +70,7 @@ async function exportDownload() {
 }
 async function exportCopy() {
   if (!ex.code) return;
+  if (window.AndroidApp) { AndroidApp.copy(ex.code); refreshExport('Save code copied. Paste it into Import on your other device.'); return; }
   try { await navigator.clipboard.writeText(ex.code); refreshExport('Save code copied. Paste it into Import on your other device.'); }
   catch (e) { refreshExport('Couldn’t copy automatically. The code is selected below: copy it by hand.', true); const t = $('svCode'); if (t) { t.focus(); t.select(); } }
 }
