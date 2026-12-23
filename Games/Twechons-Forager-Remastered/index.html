@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en-us">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes">
+    <title>Twechon's Forager</title>
+    <link rel="icon" type="image/png" href="TemplateData/icon.png">
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #121a24; }
+      #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+      #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+              font: 20px/1.3 monospace; color: #d8e2ec; text-align: center; }
+      #load img { width: 128px; height: 128px; image-rendering: pixelated; }
+      #bar { width: 240px; height: 14px; border: 3px solid #3a4a5c; background: #0b1118; }
+      #fill { width: 0; height: 100%; background: #f2c14e; }
+      #err { color: #ff8a8a; max-width: 80vw; display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" tabindex="-1"></canvas>
+    <div id="load">
+      <img src="TemplateData/icon.png" alt="">
+      <div id="bar"><div id="fill"></div></div>
+      <div id="msg">Loading...</div>
+      <div id="err"></div>
+    </div>
+    <script>
+      var canvas = document.querySelector("#game");
+      var load = document.querySelector("#load");
+      function showError(text) {
+        var e = document.querySelector("#err");
+        e.textContent = text;
+        e.style.display = "block";
+        load.style.display = "flex";
+      }
+      var buildUrl = "Build";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/Web.data.unityweb",
+        frameworkUrl: buildUrl + "/Web.framework.js.unityweb",
+        codeUrl: buildUrl + "/Web.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Twechon",
+        productName: "Twechon's Forager",
+        productVersion: "0.4.0",
+        autoSyncPersistentDataPath: true,
+        showBanner: function (msg, type) { if (type == "error") showError(msg); else console.warn(msg); },
+      };
+      var script = document.createElement("script");
+      script.src = buildUrl + "/Web.loader.js";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (p) {
+          document.querySelector("#fill").style.width = Math.round(100 * p) + "%";
+        }).then(function (unity) {
+          window.unityInstance = unity;
+          load.style.display = "none";
+          canvas.focus();
+        }).catch(function (message) {
+          showError("The game could not start: " + message);
+        });
+      };
+      script.onerror = function () { showError("The game files could not be loaded."); };
+      document.body.appendChild(script);
+      canvas.addEventListener("pointerdown", function () { canvas.focus(); });
+    </script>
+  </body>
+</html>

@@ -3,18 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Twechon's Forager — Choose how to play</title>
+  <title>Twechon's Forager — Classic or Remastered</title>
   <link rel="icon" type="image/png" sizes="512x512" href="/Games/Twechons-Forager/img/favicon.png">
   <link rel="stylesheet" href="/styles.css">
-  <meta name="description" content="Play Twechon's Forager in your browser or download it for Windows or Android.">
-  <style>
-    .forager-options { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); max-width: 760px; margin: 0 auto; }
-    .forager-option { min-height: 220px; }
-    .forager-option .scratch-card-icon { overflow: hidden; }
-    .forager-option .scratch-card-icon img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
-    .forager-option h2 { font-family: 'Bebas Neue', sans-serif; font-size: 1.35rem; letter-spacing: .05em; }
-    .forager-option .btn-outline { margin-top: 8px; align-self: flex-start; }
-  </style>
+  <link rel="stylesheet" href="/Games/Forager/forager.css">
+  <meta name="description" content="Play Twechon's Forager: the classic web game or the remaster.">
+  <meta property="og:title" content="Twechon's Forager — Classic or Remastered">
+  <meta property="og:description" content="Play Twechon's Forager: the classic web game or the remaster.">
+  <meta property="og:image" content="https://twechon.com/Games/Forager/img/remastered-share.png">
+  <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
   <canvas id="star-canvas"></canvas>
@@ -29,55 +26,25 @@
   </header>
 
   <main class="page">
-    <a class="btn-outline" href="/Games/" style="align-self:flex-start;width:auto;margin-bottom:24px;">← Back to Games</a>
+    <a class="btn-outline fg-back" href="/Games/">← Back to Games</a>
     <h1 class="section-label fade-up">Twechon's Forager</h1>
-    <p class="fade-up" style="text-align:center;color:var(--muted);font-size:.95rem;margin-bottom:36px;">
-      Choose how you want to play.
-    </p>
-    <div class="scratch-accounts forager-options">
-      <a class="scratch-card forager-option reveal" href="/Games/Twechons-Forager/">
-        <div class="scratch-card-icon"><img src="/Games/Twechons-Forager/img/favicon.png" alt=""></div>
-        <h2>Play on Web</h2>
-        <p>Jump straight into the browser version.</p>
-        <span class="btn-outline">Play now</span>
+    <p class="fg-sub fade-up">Which version do you want to play?</p>
+    <div class="scratch-accounts fg-options">
+      <a class="scratch-card fg-card reveal" href="/Games/Forager/Classic/">
+        <img class="fg-art" src="/Games/Forager/img/classic.webp" alt="" width="1280" height="720">
+        <h2>Classic</h2>
+        <p>The original game.</p>
+        <span class="btn-outline">Choose Classic</span>
       </a>
-      <a class="scratch-card forager-option reveal" href="https://verzee.itch.io/twechons-forager" target="_blank" rel="noopener noreferrer">
-        <div class="scratch-card-icon" aria-hidden="true">⬇</div>
-        <h2>Download for Windows or Android</h2>
-        <p>Get Twechon's Forager from itch.io.</p>
-        <span class="btn-outline">View downloads ↗</span>
+      <a class="scratch-card fg-card reveal" href="/Games/Forager/Remastered/">
+        <img class="fg-art" src="/Games/Forager/img/remastered.webp" alt="" width="1160" height="652">
+        <h2>Remastered</h2>
+        <p>The new version, rebuilt from the ground up.</p>
+        <span class="btn-outline">Choose Remastered</span>
       </a>
     </div>
   </main>
 
-  <script>
-    const canvas = document.getElementById("star-canvas");
-    const context = canvas.getContext("2d");
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    function drawStars() {
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      for (let i = 0; i < 140; i++) {
-        const x = (i * 97.31) % canvas.width;
-        const y = (i * 193.17) % canvas.height;
-        context.fillStyle = `rgba(255,255,255,${0.2 + ((i * 17) % 70) / 100})`;
-        context.fillRect(x, y, 1.5, 1.5);
-      }
-    }
-    window.addEventListener("resize", () => { resizeCanvas(); drawStars(); });
-    resizeCanvas();
-    drawStars();
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("revealed");
-          observer.unobserve(entry.target);
-        }
-      }
-    });
-    document.querySelectorAll(".reveal").forEach(card => observer.observe(card));
-  </script>
+  <script src="/Games/Forager/forager.js"></script>
 </body>
 </html>

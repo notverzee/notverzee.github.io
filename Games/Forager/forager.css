@@ -1,0 +1,24 @@
+/* Twechon's Forager: the version, play and download pages */
+.fg-back { align-self: flex-start; width: auto; margin-bottom: 24px; }
+.fg-sub { text-align: center; color: var(--muted); font-size: .95rem; margin-bottom: 36px; }
+.fg-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); max-width: 860px; margin: 0 auto; }
+.fg-builds { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin-bottom: 56px; }
+.fg-card { min-height: 200px; }
+.fg-card h2 { font-family: 'Bebas Neue', sans-serif; font-size: 1.45rem; letter-spacing: .05em; line-height: 1.1; }
+.fg-card .btn-outline, .fg-card .btn-primary { margin-top: auto; align-self: flex-start; }
+.fg-card .scratch-card-icon { overflow: hidden; }
+.fg-card .scratch-card-icon img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.fg-art { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; margin-bottom: 6px; }
+.fg-meta { color: var(--purple-mid); font-size: .8rem; font-weight: 600; }
+.fg-hero { display: block; width: 100%; max-width: 860px; height: auto; margin: 0 auto 32px; border-radius: var(--radius); border: 1px solid var(--border); }
+.fg-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; }
+.fg-shot { margin: 0; }
+.fg-shot button { display: block; width: 100%; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: none; cursor: zoom-in; transition: border-color .2s; }
+.fg-shot button:hover, .fg-shot button:focus-visible { border-color: var(--purple-mid); }
+.fg-shot img { display: block; width: 100%; height: auto; }
+.fg-shot figcaption { margin-top: 8px; color: var(--muted); font-size: .88rem; }
+.fg-view { margin: auto; padding: 0; border: 0; background: none; max-width: 96vw; text-align: center; }
+.fg-view::backdrop { background: rgba(5, 3, 9, .88); }
+.fg-view img { display: block; max-width: 96vw; max-height: 82vh; margin-bottom: 14px; border-radius: 8px; }
+.fg-view button { border: 0; cursor: pointer; font-family: inherit; }
+.fg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
