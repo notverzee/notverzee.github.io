@@ -22,3 +22,18 @@
 .fg-view img { display: block; max-width: 96vw; max-height: 82vh; margin-bottom: 14px; border-radius: 8px; }
 .fg-view button { border: 0; cursor: pointer; font-family: inherit; }
 .fg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* patch notes */
+.fg-wide { min-height: 0; max-width: 860px; margin-top: 18px; }
+.fg-patches { display: grid; gap: 24px; }
+.fg-patch { padding: 26px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.fg-patch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 18px; }
+.fg-patch-head h2 { font-family: 'Bebas Neue', sans-serif; font-size: 1.9rem; letter-spacing: .05em; line-height: 1; }
+.fg-patch-head time { margin-left: auto; }
+.fg-latest { padding: 3px 10px; border: 1px solid var(--purple-mid); border-radius: 99px; color: var(--text); font-size: .75rem; font-weight: 600; }
+.fg-patch-intro { margin-bottom: 18px; line-height: 1.6; }
+.fg-patch-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 22px 26px; }
+.fg-patch h3 { margin-bottom: 8px; color: var(--purple-mid); font-size: .95rem; font-weight: 600; }
+.fg-patch ul { margin: 0; padding-left: 18px; }
+.fg-patch li { margin-bottom: 8px; font-size: .92rem; line-height: 1.5; }
+.fg-patch li::marker { color: var(--purple-mid); }
+@media (max-width: 500px) { .fg-patch-head time { width: 100%; margin-left: 0; } }
