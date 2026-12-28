@@ -1,4 +1,4 @@
-/* Twechon's Forager: the version, play and download pages */
+/* Twechon's Forager and Portarun: the version, play and download pages */
 .fg-back { align-self: flex-start; width: auto; margin-bottom: 24px; }
 .fg-sub { text-align: center; color: var(--muted); font-size: .95rem; margin-bottom: 36px; }
 .fg-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); max-width: 860px; margin: 0 auto; }
@@ -8,9 +8,11 @@
 .fg-card .btn-outline, .fg-card .btn-primary { margin-top: auto; align-self: flex-start; }
 .fg-card .scratch-card-icon { overflow: hidden; }
 .fg-card .scratch-card-icon img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.fg-card .fg-smooth img { image-rendering: auto; }
 .fg-art { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; margin-bottom: 6px; }
 .fg-meta { color: var(--purple-mid); font-size: .8rem; font-weight: 600; }
 .fg-hero { display: block; width: 100%; max-width: 860px; height: auto; margin: 0 auto 32px; border-radius: var(--radius); border: 1px solid var(--border); }
+.fg-trailer { display: block; width: 100%; max-width: 860px; height: auto; aspect-ratio: 16 / 9; margin: 0 auto 32px; border-radius: var(--radius); border: 1px solid var(--border); background: #000; }
 .fg-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; }
 .fg-shot { margin: 0; }
 .fg-shot button { display: block; width: 100%; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: none; cursor: zoom-in; transition: border-color .2s; }
@@ -24,6 +26,7 @@
 .fg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* patch notes */
 .fg-wide { min-height: 0; max-width: 860px; margin-top: 18px; }
+.fg-full { width: 100%; }
 .fg-patches { display: grid; gap: 24px; }
 .fg-patch { padding: 26px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .fg-patch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 18px; }
