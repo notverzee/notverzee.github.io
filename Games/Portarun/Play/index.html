@@ -33,6 +33,11 @@
         e.style.display = "block";
         load.style.display = "flex";
       }
+      // a browser may refuse to hand over the mouse (Chrome does right after Esc); the next click asks again, so it isn't an error worth a pop-up
+      window.addEventListener("unhandledrejection", function (e) {
+        var r = e.reason;
+        if (r && /pointer ?lock|the lock/i.test(r.name + " " + r.message)) { e.preventDefault(); e.stopImmediatePropagation(); }
+      });
       var buildUrl = "Build";
       var config = {
         arguments: [],
@@ -42,7 +47,7 @@
         streamingAssetsUrl: "StreamingAssets",
         companyName: "Twechon",
         productName: "Portarun",
-        productVersion: "0.2.0",
+        productVersion: "0.3.0",
         autoSyncPersistentDataPath: true,
         showBanner: function (msg, type) { if (type == "error") showError(msg); else console.warn(msg); },
       };
