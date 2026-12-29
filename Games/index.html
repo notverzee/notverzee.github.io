@@ -80,6 +80,7 @@
           <div class="nav-dropdown">
             <div class="nav-dropdown-inner">            <a href="/Games/Forager/">🌱 Twechon's Forager</a>
             <a href="/Games/Portarun/">🌀 Portarun</a>
+            <a href="/Games/RockyAntFarm/">🐜 Rocky Ant Farm</a>
             <a href="https://cantcatchme.fishing" target="_blank" rel="noopener noreferrer">🐟 Cant Catch Me</a>
             <a href="/Games/CookieClicker/">🍪 Cookie Clicker</a>
             <a href="/Games/Minesweeper/">💣 Minesweeper</a>
@@ -115,97 +116,107 @@
       </nav>    </div>
   </header>
 
-  <div class="page">
-    <h1 class="section-label fade-up" style="margin-bottom:32px;">Games</h1>
+  <div class="page games-page">
+    <h1 class="section-label fade-up">Games</h1>
+
+    <h2 class="games-heading" id="featured">Featured</h2>
 
     <!-- Twechon's Forager -->
     <a class="game-column reveal" id="twechons-forager" href="/Games/Forager/">
-      <div class="game-icon-wrap game-thumb-wrap">
-        <picture>
-          <source media="(max-width: 680px)" srcset="/Games/Forager/img/remastered.webp">
-          <img src="/Games/Forager/img/thumbnail-square.webp" alt="Twechon's Forager">
-        </picture>
+      <div class="game-icon-wrap">
+        <div class="game-icon-fallback"><img src="/assets/games/twechons-forager.webp" alt="Twechon's Forager"></div>
       </div>
       <div class="game-info">
         <span class="game-tag">Browser Game</span>
-        <h2 class="game-title">Twechon's Forager</h2>
+        <h3 class="game-title">Twechon's Forager</h3>
         <p class="game-desc">An island survival and crafting adventure inspired by Forager, with Twechon characters, new items, original features, and plenty of new interactions.</p>
       </div>
     </a>
 
     <!-- Portarun -->
     <a class="game-column reveal" id="portarun" href="/Games/Portarun/">
-      <div class="game-icon-wrap game-thumb-wrap">
-        <picture>
-          <source media="(max-width: 680px)" srcset="/Games/Portarun/img/thumbnail-wide.webp">
-          <img src="/Games/Portarun/img/thumbnail-square.webp" alt="Portarun">
-        </picture>
+      <div class="game-icon-wrap">
+        <div class="game-icon-fallback"><img src="/assets/games/portarun.webp" alt="Portarun"></div>
       </div>
       <div class="game-info">
         <span class="game-tag">Browser Game</span>
-        <h2 class="game-title">Portarun</h2>
+        <h3 class="game-title">Portarun</h3>
         <p class="game-desc">A 3D roguelike built around portals. Play as Twechon characters, fight through waves of enemies, then jump into a portal and land in a random universe.</p>
+      </div>
+    </a>
+
+    <h2 class="games-heading" id="browser-games">Browser games</h2>
+
+    <!-- Rocky Ant Farm -->
+    <a class="game-column reveal" id="rocky-ant-farm" href="/Games/RockyAntFarm/">
+      <div class="game-icon-wrap">
+        <div class="game-icon-fallback"><img src="/assets/games/rocky-ant-farm.webp" alt="Rocky Ant Farm"></div>
+      </div>
+      <div class="game-info">
+        <span class="game-tag">Browser Game · Fan game</span>
+        <h3 class="game-title">Rocky Ant Farm</h3>
+        <p class="game-desc">Little Rockys from BFDI live in an ant farm, collect food, dig deeper by barfing, and get born and reborn by the queen ant, which is a Recovery Center. BFDI is created by jacknjellify.</p>
       </div>
     </a>
 
     <!-- Cant Catch Me -->
     <div class="game-column reveal" id="cant-catch-me">
       <div class="game-icon-wrap">
-        <div class="game-icon-fallback">
-          <img src="/assets/cantcatchmelogo.png" alt="Cant Catch Me">
-        </div>
+        <div class="game-icon-fallback"><img src="/assets/games/cant-catch-me.webp" alt="Cant Catch Me"></div>
       </div>
       <div class="game-info">
         <span class="game-tag">Browser Game</span>
-        <h2 class="game-title"><a href="https://cantcatchme.fishing" target="_blank" rel="noopener noreferrer">Cant Catch Me</a></h2>
+        <h3 class="game-title"><a href="https://cantcatchme.fishing" target="_blank" rel="noopener noreferrer">Cant Catch Me</a></h3>
         <p class="game-desc">Cant Catch Me is a GitHub Copilot coded game about diving into the ocean in your submarine, collecting fish and repairing the ship with your friend. You both have a role to play in keeping the ship up and running! Whether you are the engineer fixing the ship, or the fisher catching fish to get upgrades, you both rely on each other to survive! Developed for the <a href="https://devpost.com/software/liam-ryan-s-project-name-tbd?ref_content=my-projects-tab&amp;ref_feature=my_projects" target="_blank" rel="noopener noreferrer">Tech For Community 2026 Hackathon at Memorial University</a>.</p>
       </div>
     </div>
 
-    <!-- Cookie Clicker -->
-    <a class="game-column reveal" href="/Games/CookieClicker/">
+    <!-- Twechon's Cookie Clicker -->
+    <a class="game-column reveal" id="cookie-clicker" href="/Games/CookieClicker/">
       <div class="game-icon-wrap">
-        <div class="game-icon-fallback">🍪</div>
+        <div class="game-icon-fallback"><img src="/assets/games/cookie-clicker.webp" alt="Twechon's Cookie Clicker"></div>
       </div>
       <div class="game-info">
         <span class="game-tag">Browser Game</span>
-        <h2 class="game-title">Twechon's Cookie Clicker</h2>
+        <h3 class="game-title">Twechon's Cookie Clicker</h3>
         <p class="game-desc">A Twechon-flavoured take on the classic idle clicking game. Click your way to cookie domination — upgrades, grandmas, and chaos await.</p>
       </div>
     </a>
 
-    <!-- Minesweeper -->
-    <a class="game-column reveal" href="/Games/Minesweeper/">
+    <!-- Twechon's Minesweeper -->
+    <a class="game-column reveal" id="minesweeper" href="/Games/Minesweeper/">
       <div class="game-icon-wrap">
-        <div class="game-icon-fallback">💣</div>
+        <div class="game-icon-fallback"><img src="/assets/games/minesweeper.webp" alt="Twechon's Minesweeper"></div>
       </div>
       <div class="game-info">
         <span class="game-tag">Browser Game</span>
-        <h2 class="game-title">Twechon's Minesweeper</h2>
+        <h3 class="game-title">Twechon's Minesweeper</h3>
         <p class="game-desc">The timeless puzzle game with a Twechon twist. Flag the mines, clear the board, and try not to blow everything up.</p>
       </div>
     </a>
 
+    <h2 class="games-heading" id="downloads-and-collections">Downloads and collections</h2>
+
     <!-- Univerzal Adventure -->
-    <a class="game-column reveal" href="https://github.com/notverzee/Univerzal-Adventure/releases/tag/v4.0.0" target="_blank" rel="noopener noreferrer">
+    <a class="game-column reveal" id="univerzal-adventure" href="https://github.com/notverzee/Univerzal-Adventure/releases/tag/v4.0.0" target="_blank" rel="noopener noreferrer">
       <div class="game-icon-wrap">
         <div class="game-icon-fallback">🌌</div>
       </div>
       <div class="game-info">
         <span class="game-tag">Download · GitHub</span>
-        <h2 class="game-title">Univerzal Adventure</h2>
+        <h3 class="game-title">Univerzal Adventure</h3>
         <p class="game-desc">A downloadable adventure game built by Twechon. Explore the universe, take on challenges, and see where the journey takes you. Download v4.0.0 on GitHub.</p>
       </div>
     </a>
 
-    <!-- Scratch Collection -->
-    <a class="game-column reveal" href="/Games/Scratch/">
+    <!-- Twechon's Scratch Collection -->
+    <a class="game-column reveal" id="scratch-collection" href="/Games/Scratch/">
       <div class="game-icon-wrap">
         <div class="game-icon-fallback">🐱</div>
       </div>
       <div class="game-info">
         <span class="game-tag">Scratch · 3 Accounts</span>
-        <h2 class="game-title">Twechon's Scratch Collection</h2>
+        <h3 class="game-title">Twechon's Scratch Collection</h3>
         <p class="game-desc">A whole library of Scratch projects spread across three accounts — from the OG Destroy a Stickman and Liam Verse Roleplay, to Verzee games, funny random stuff, and more.</p>
       </div>
     </a>
@@ -264,6 +275,7 @@
         <ul>
           <li><a href="/Games/Forager/">Twechon's Forager</a></li>
           <li><a href="/Games/Portarun/">Portarun</a></li>
+          <li><a href="/Games/RockyAntFarm/">Rocky Ant Farm</a></li>
           <li><a href="https://cantcatchme.fishing" target="_blank" rel="noopener noreferrer">Cant Catch Me</a></li>
           <li><a href="/Games/CookieClicker/">Cookie Clicker</a></li>
           <li><a href="/Games/Minesweeper/">Minesweeper</a></li>
@@ -321,6 +333,21 @@
     const els = document.querySelectorAll('.reveal');
     const io = new IntersectionObserver((entries) => { entries.forEach(e => { if(e.isIntersecting){e.target.classList.add('revealed');io.unobserve(e.target);} }); }, { threshold: 0 });
     els.forEach(el => io.observe(el));
+  })();
+  (function() {
+    /* Long descriptions start short, with a button to read the rest */
+    document.querySelectorAll('div.game-column .game-desc').forEach((p, i) => {
+      p.classList.add('game-desc-short');
+      if (p.scrollHeight <= p.clientHeight + 2) { p.classList.remove('game-desc-short'); return; }
+      const b = document.createElement('button');
+      p.id = p.id || 'game-desc-' + i;
+      b.type = 'button'; b.className = 'game-more'; b.textContent = 'Read more';
+      b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', p.id);
+      const show = open => { p.classList.toggle('game-desc-short', !open); b.textContent = open ? 'Show less' : 'Read more'; b.setAttribute('aria-expanded', open); };
+      b.addEventListener('click', () => show(p.classList.contains('game-desc-short')));
+      p.addEventListener('focusin', () => show(true));
+      p.after(b);
+    });
   })();
   </script>
 <script>

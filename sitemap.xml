@@ -56,6 +56,12 @@
   </url>
 
   <url>
+    <loc>https://twechon.com/Games/RockyAntFarm</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+
+  <url>
     <loc>https://twechon.com/Games/CookieClicker</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

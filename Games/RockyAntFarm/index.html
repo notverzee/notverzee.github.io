@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rocky Ant Farm</title>
+<link rel="icon" type="image/webp" href="img/icon.webp">
+<meta name="description" content="Rockys live in an ant farm, collect food, barf to dig deeper, and get born and reborn by the Recovery Center queen.">
+<meta property="og:title" content="Rocky Ant Farm">
+<meta property="og:description" content="Rockys live in an ant farm, collect food, barf to dig deeper, and get born and reborn by the Recovery Center queen.">
+<meta property="og:image" content="https://twechon.com/Games/RockyAntFarm/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Hanken+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--wall:#ffc64a;--ink:#2b1533;--shelf:#3f1c4d;--red:#e2382e;--paper:#fff6df}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:var(--wall);color:var(--ink);font:500 16px/1.4 "Hanken Grotesk",system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+h1,h2{font-family:"Bagel Fat One","Arial Black",sans-serif;font-weight:400;margin:0;line-height:1.05}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:24px}
+header{display:flex;align-items:center;gap:6px 24px;padding:10px 16px 6px;flex-wrap:wrap}
+dl{display:flex;flex-wrap:wrap;gap:2px 20px;margin:0;flex:1}
+dl div{display:flex;gap:6px;align-items:baseline}dt{font-size:14px}dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+button{font:700 15px/1 "Hanken Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover,.home:hover{background:#fff}
+.home{display:inline-flex;align-items:center;font-weight:700;font-size:15px;line-height:1;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:12px;min-height:44px;padding:0 14px;text-decoration:none}
+.home,#bookBtn{white-space:nowrap;flex:none}
+button:active{transform:translateY(2px)}
+button[aria-pressed=true]{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid #1f6fd6;outline-offset:2px}
+#stage{position:relative}#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+#news{position:absolute;top:6px;left:50%;transform:translateX(-50%);margin:0;max-width:calc(100% - 32px);width:max-content;background:var(--ink);color:#fff;padding:8px 16px;border-radius:20px;font-size:15px;pointer-events:none;transition:opacity .4s}
+#card{position:absolute;left:12px;bottom:12px;width:min(300px,calc(100% - 24px));background:var(--paper);border:2px solid var(--ink);border-radius:16px;padding:14px}
+#card p{margin:4px 0 8px;font-size:15px}#card .x{position:absolute;right:8px;top:8px;width:44px;padding:0;border:0;background:none;font-size:22px}
+.bar{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.bar i{display:block;height:12px;border-radius:6px;background:#e5d3b0;overflow:hidden}.bar b{display:block;height:100%;background:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:8px}#card .row{margin-top:10px}
+footer{background:var(--shelf);border-top:6px solid var(--ink);padding:10px 16px 12px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between}
+.snack{display:flex;align-items:center;gap:6px;padding:0 12px 0 6px}.snack canvas{width:36px;height:36px}
+.seg{display:flex}.seg button{border-radius:0;margin-left:-2px;padding:0 12px}.seg button:first-child{border-radius:12px 0 0 12px;margin:0}.seg button:last-child{border-radius:0 12px 12px 0}
+dialog{border:3px solid var(--ink);border-radius:20px;background:var(--paper);color:var(--ink);width:min(620px,calc(100% - 32px));max-height:85%;padding:22px;overflow:auto}
+dialog::backdrop{background:#2b1533b0}dialog h2{margin:18px 0 8px}dialog h2:first-child{margin-top:0}dialog p{margin:0 0 8px}
+#finds{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}#finds div{text-align:center;font-size:14px}#finds canvas{width:64px;height:64px;display:block;margin:auto}
+@media(max-width:620px){header{padding:8px 12px 4px}dl{flex-basis:100%;gap:0 14px;order:3}h1{flex:1}footer{padding:8px 12px;gap:8px}button{padding:0 10px;font-size:14px}.snack span{display:none}.snack{padding:0 5px}}
+@media(max-width:620px){h1{font-size:19px;white-space:nowrap}.home{padding:0 10px;font-size:14px}}
+@media(max-height:480px){header{padding:4px 12px;gap:2px 14px;flex-wrap:nowrap}h1{font-size:20px;flex:none}dl{gap:0 12px;order:0;flex-basis:auto}dt,dd{font-size:12px}footer{padding:4px 12px 6px;gap:6px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;border-top-width:3px}footer .row{flex-wrap:nowrap;flex:none;gap:6px}footer button{white-space:nowrap}button,.home{padding:0 9px;font-size:13px}.snack span{display:none}.snack{padding:0 4px}#news{font-size:13px;padding:5px 12px}}
+</style></head><body>
+<header><a class="home" href="/Games/">← Games</a><h1>Rocky Ant Farm</h1>
+<dl><div><dt>Workers</dt><dd id="sPop">0</dd></div><div><dt>Pantry</dt><dd id="sPan">0</dd></div><div><dt>Queen's brew</dt><dd id="sBrew">0</dd></div><div><dt>Deepest</dt><dd id="sDeep">0</dd></div><div><dt>Reborn</dt><dd id="sRe">0</dd></div></dl>
+<button id="bookBtn">Farm book</button></header>
+<main id="stage">
+<canvas id="c" tabindex="0" aria-label="Side view of an ant farm. Workers carry snacks down to the queen and barf to dissolve soil and dig deeper."></canvas>
+<p id="news" role="status">Tap the sky to drop a snack. Tap the soil to choose where they dig.</p>
+<aside id="card" hidden aria-label="Selected worker"><button class="x" id="cX" aria-label="Close">×</button><h2 id="cName"></h2><p id="cDo"></p>
+<div class="bar"><span id="cL1">Belly</span><i><b id="cBelly"></b></i></div><div class="bar"><span id="cL2">Age</span><i><b id="cAge"></b></i></div>
+<div class="row" id="cBtns"><button id="cFollow" aria-pressed="false">Follow</button><button id="cFeed">Feed</button><button id="cPop">Pop</button></div></aside>
+</main>
+<footer><div class="row" id="snacks"></div>
+<div class="row"><div class="seg" id="speed" role="group" aria-label="Speed"><button data-s="0">Pause</button><button data-s="1">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
+<div class="seg" role="group" aria-label="Zoom"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></div>
+<button id="auto" aria-pressed="true">Auto feeder</button><button id="snd" aria-pressed="true">Sound</button><button id="meet">Meet a worker</button><button id="fresh">New farm</button></div></footer>
+<dialog id="book" aria-label="Farm book"><h2>How the farm runs</h2>
+<p>Workers eat snacks, and what they eat is what they barf. Each barf dissolves a little soil, so a well-fed colony digs deeper. Lower layers are tougher.</p>
+<p>Food carried to the queen becomes brew. She turns brew into eggs. When a worker pops from old age or hunger, its spark floats back to her and she remakes the same worker for a third of the price.</p>
+<p>Every chamber and tunnel adds beds, and beds limit how many workers can live here.</p>
+<h2>Buried finds</h2><div id="finds"></div>
+<h2>Cast</h2><p>Play with the Rockys and the Recovery Center, or with the farm's own bugs and kettle queen.</p>
+<div class="row"><button id="castMine">Rockys</button><button id="castOwn">Farm's own cast</button></div>
+<h2>Credits</h2><p>This is a free fan game and isn't official. Rocky, the Recovery Center and BFDI are created by <a href="https://www.youtube.com/@BFDI" target="_blank" rel="noopener noreferrer">jacknjellify</a>.</p>
+<div class="row" style="margin-top:18px"><button id="bookX">Back to the farm</button></div></dialog>
+<script src="farm.js"></script></body></html>
